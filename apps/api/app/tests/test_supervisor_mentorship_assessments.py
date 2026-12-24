@@ -216,6 +216,13 @@ def test_full_mentorship_submission_review_and_completion_lifecycle(workflow, sc
     assert m_rev.status_code == 201, m_rev.text
     assert m_rev.json()["decision"] == "reviewed"
 
+    # The mentor's note to the organisation never reaches the student.
+    reviews_url = f'/api/v1/submissions/{submission["id"]}/mentor-reviews'
+    actor(client, actors, "student")
+    assert client.get(reviews_url).json()["items"][0]["manager_summary"] is None
+    actor(client, actors, "owner")
+    assert client.get(reviews_url).json()["items"][0]["manager_summary"]
+
     if scenario == "newer_revision":
         # Once a newer version is sent, the old one can't be accepted and doesn't count towards completion.
         actor(client, actors, "student")

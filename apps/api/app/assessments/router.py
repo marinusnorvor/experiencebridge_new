@@ -401,6 +401,9 @@ def list_mentor_reviews(submission_id: UUID, response: Response, db: DB, user: A
         for data in items:
             # Written for the student, so redacted from manager/reviewer.
             data["participant_feedback"] = data["correction_reason"] = None
+    if part.student_user_id == user.id:
+        for data in items:
+            data["manager_summary"] = None  # Written for the organisation.
     return {"items": items, "next_offset": None}
 
 

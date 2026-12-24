@@ -359,3 +359,27 @@ def test_changing_your_own_display_name(workflow):
         [event] = db.scalars(select(AuditEvent).where(AuditEvent.event_type == "account.display_name_changed")).all()
         assert (event.entity_id, event.details) == (UUID(me["id"]), {})
         assert db.get(User, UUID(me["id"])).display_name == "Synthetic New Name"
+
+
+def test_audit_log_never_names_the_reporter(workflow):
+    client, actors, sessions, _ = workflow
+    project, terms = open_project(workflow)
+    active_participation(workflow, project, terms)
+    report = send_report(workflow, "student1", project_id=project["id"]).json()
+    actor(client, actors, "admin")
+    assert client.get(f'/api/v1/admin/reports/{report["id"]}').status_code == 200
+
+    def events():
+        items = client.get("/api/v1/admin/audit-logs?limit=200").json()["items"]
+        return {item["event_type"] for item in items if item["entity_id"] == report["id"]}
+
+    # An unconnected administrator sees that the case was opened, but not who raised it.
+    assert events() == {"report.opened"}
+    assert client.get("/api/v1/admin/audit-logs?event_type=report.created").json()["total"] == 0
+    # A connected administrator sees nothing about the case.
+    with sessions() as db:
+        db.add(OrganizationMembership(organization_id=UUID(project["organization_id"]),
+                                      user_id=UUID(actors["admin2"]["id"]), role="reviewer", status="active"))
+        db.commit()
+    actor(client, actors, "admin2")
+    assert events() == set()
