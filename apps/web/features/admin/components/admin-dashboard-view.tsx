@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, FolderKanban, GraduationCap, History } from "lucide-react";
+import { ArrowRight, Building2, FolderKanban, GraduationCap, History, ShieldAlert } from "lucide-react";
 import { usePortalApi, type AdminDashboardStats, type AdminAuditLogItem } from "@/lib/api/portal-api";
 import { adminHref, useAdminBase } from "@/components/app/admin-base";
 import { Card, CardHeader, PageHeader, PageSkeleton, StatCard } from "@/components/ui/primitives";
@@ -18,6 +18,7 @@ export function humanizeEvent(eventType: string): string {
 export function AdminDashboardView() {
   const { getApi, isSignedIn } = usePortalApi();
   const base = useAdminBase();
+  const [openReports, setOpenReports] = useState(0);
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [recentLogs, setRecentLogs] = useState<AdminAuditLogItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,13 +31,15 @@ export function AdminDashboardView() {
       try {
         setError(null);
         const api = await getApi();
-        const [statsRes, logsRes] = await Promise.all([
+        const [statsRes, logsRes, reportsRes] = await Promise.all([
           api.getAdminStats(),
           api.getAdminAuditLogs({ limit: 5 }),
+          api.getReports(),
         ]);
         if (statsRes.error) throw new Error(statsRes.error);
         if (active) {
           setStats(statsRes.data);
+          setOpenReports((reportsRes.data?.items ?? []).filter((r) => r.status !== "resolved").length);
           setRecentLogs(logsRes.data?.items ?? []);
         }
       } catch (e) {
@@ -69,6 +72,7 @@ export function AdminDashboardView() {
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   const queues = [
+    { count: openReports, label: plural(openReports, "report"), action: "to handle", href: "/admin/reports", icon: ShieldAlert },
     { count: pendingOrgs, label: plural(pendingOrgs, "organisation"), action: "awaiting verification", href: "/admin/organizations", icon: Building2 },
     { count: pendingProjects, label: plural(pendingProjects, "project"), action: "awaiting review", href: "/admin/projects", icon: FolderKanban },
     { count: pendingMentors, label: plural(pendingMentors, "mentor"), action: "awaiting approval", href: "/admin/mentors", icon: GraduationCap },
@@ -80,7 +84,7 @@ export function AdminDashboardView() {
 
       <section aria-labelledby="queues-heading">
         <h2 id="queues-heading" className="mb-3 text-[15px] font-semibold text-ink-900">Needs a decision</h2>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {queues.map(({ count, label, action, href, icon: Icon }) => (
             <Link key={href} href={adminHref(base, href)}
               className={cn("group flex flex-col rounded-[var(--radius-card)] border p-5 shadow-card transition hover:-translate-y-0.5",

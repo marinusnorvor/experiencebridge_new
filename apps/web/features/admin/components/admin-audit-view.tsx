@@ -61,6 +61,8 @@ export function AdminAuditView() {
             <option value="project.moderation_submitted">Project moderation submitted</option>
             <option value="project.moderation_decided">Project moderation decided</option>
             <option value="project.started">Project started</option>
+            <option value="report.opened">Safety report opened</option>
+            <option value="report.action_taken">Safety report action taken</option>
             <option value="project.completed">Project completed</option>
           </select>
         </div>

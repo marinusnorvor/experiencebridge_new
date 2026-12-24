@@ -6,5 +6,7 @@ export { AdminMentorsView } from "./components/admin-mentors-view";
 export { AdminUsersView } from "./components/admin-users-view";
 export { AdminApplicationsView } from "./components/admin-applications-view";
 export { AdminParticipationsView } from "./components/admin-participations-view";
+export { AdminReportsView } from "./components/admin-reports-view";
+export { AdminReportCaseView } from "./components/admin-report-case-view";
 export { AdminAuditView } from "./components/admin-audit-view";
 export { AdminDashboard } from "./components/admin-dashboard";

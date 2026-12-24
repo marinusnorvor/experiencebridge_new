@@ -13,6 +13,7 @@ import { Pill, StatusBadge } from "@/components/ui/status-badge";
 import { usePathname } from "next/navigation";
 import { StudentParticipationActions } from "./student-participation-actions";
 import { StudentPortalHeader } from "./student-portal-header";
+import { StudentSafetyPanel } from "./student-safety-panel";
 import {
   syntheticParticipationDetails,
   syntheticParticipationsList,
@@ -92,8 +93,6 @@ function getInitialWorkspace(participationId: string): ParticipationWorkspaceDet
 }
 
 
-const REPORT_NOT_CONNECTED = "Reporting isn't connected yet. If you're worried about your safety or a project, contact your university's career office.";
-
 /** What's waiting on whom for the latest submission (live mode). */
 function WorkspaceNextStep({ submissions, onRevise }: { submissions: MilestoneSubmission[]; onRevise: () => void }) {
   const latest = [...submissions].filter((x) => x.status !== "draft" && x.status !== "withdrawn").sort((a, b) => b.revisionNumber - a.revisionNumber)[0];
@@ -147,12 +146,6 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
 
   // Copy Terms Hash State
   const [isCopiedHash, setIsCopiedHash] = useState(false);
-
-  // Confidential Report Modal State (STU-12)
-  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
-  const [reportCategory, setReportCategory] = useState("scope");
-  const [reportDetails, setReportDetails] = useState("");
-  const [activeReportTicket, setActiveReportTicket] = useState<string | null>(null);
 
   // Reset to initial synthetic state
   const handleResetWorkspace = () => {
@@ -323,16 +316,6 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
     }, 600);
   };
 
-  // Submit Confidential Report (STU-12)
-  const handleSubmitReport = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!preview) { setActionError(REPORT_NOT_CONNECTED); return; }
-    const ticketId = `REP-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    setActiveReportTicket(ticketId);
-    setIsReportModalOpen(false);
-    setReportDetails("");
-  };
-
   if (!preview && live.loading && !live.data) return <PageSkeleton />;
   if (!preview && live.error) return <div role="alert" className="mx-auto max-w-md py-16 text-center"><p className="text-lg font-semibold text-ink-900">We couldn&apos;t load your workspace</p><p className="mt-2 text-sm text-ink-500">Check your connection and try again.</p><Button className="mt-6" onClick={() => void live.reload().catch(() => {})}>Try again</Button></div>;
 
@@ -374,25 +357,6 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
               type="button"
               onClick={() => setSubmissionSuccessFeedback(null)}
               className="text-emerald-700 hover:text-emerald-950 text-sm font-bold"
-            >
-              ×
-            </button>
-          </div>
-        )}
-
-        {/* Active Safety Report Notification */}
-        {activeReportTicket && (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-950 flex items-center justify-between shadow-2xs animate-fade-in">
-            <div className="flex items-center gap-2">
-              <span className="flex h-2 w-2 rounded-full bg-amber-600 animate-pulse" />
-              <span>
-                <strong>Confidential Report Active ({activeReportTicket}):</strong> Platform safety team has opened an independent investigation. Your identity remains protected.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveReportTicket(null)}
-              className="text-amber-800 hover:text-amber-950 text-sm font-bold"
             >
               ×
             </button>
@@ -1130,29 +1094,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
                 </div>
               </div>
 
-              {/* Confidential Reporting Box (STU-12) */}
-              <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <svg className="h-4 w-4 text-rose-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                  </svg>
-                  <h4 className="text-xs font-bold text-rose-950">
-                    Worried about something?
-                  </h4>
-                </div>
-                <p className="text-xs text-rose-900 leading-relaxed">
-                  {preview ? "If you face unsafe conditions, inappropriate behaviour or unfair demands, report it." : REPORT_NOT_CONNECTED}
-                </p>
-                {preview && <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setIsReportModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-50 transition"
-                  >
-                    <span>Report a concern</span>
-                  </button>
-                </div>}
-              </div>
+              <StudentSafetyPanel participationId={participationId} projectTitle={workspace.projectTitle} preview={preview} />
             </div>
           </div>
         )}
@@ -1309,75 +1251,6 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
         </div>
       )}
 
-      {/* CONFIDENTIAL REPORT MODAL (STU-12) */}
-      {isReportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-fade-in">
-          <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Report a concern
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Preview only. Reporting isn&apos;t connected yet.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsReportModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitReport} className="space-y-3 text-xs">
-              {actionError && <p role="alert" className="text-red-700">{actionError}</p>}
-              <div>
-                <label className="block font-semibold text-slate-700">Issue Category</label>
-                <select
-                  value={reportCategory}
-                  onChange={(e) => setReportCategory(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-xs text-slate-900"
-                >
-                  <option value="scope">Unexpected Out-of-Scope Demands</option>
-                  <option value="safety">Unsafe or Discriminatory Working Environment</option>
-                  <option value="mentor">Mentor Unresponsiveness / Non-Adherence</option>
-                  <option value="ip">Intellectual Property / Non-Disclosure Overreach</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700">Confidential Description</label>
-                <textarea
-                  rows={4}
-                  value={reportDetails}
-                  onChange={(e) => setReportDetails(e.target.value)}
-                  placeholder="Describe what occurred with dates and relevant context. This statement will not be shared with the organization without your permission..."
-                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2.5 text-xs text-slate-900"
-                  required
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsReportModalOpen(false)}
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-rose-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 transition"
-                >
-                  Submit Confidential Report
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
