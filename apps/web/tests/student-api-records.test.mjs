@@ -91,7 +91,7 @@ test("retrying edited evidence removes discarded draft links before submitting",
   assert.deepEqual(saved.artifacts.map(a=>a.url),["https://example.com/new"]);
 });
 
-test("passport loader separates mentor-assessed observations, self-reported skills, and 4 evidence tiers", async () => {
+test("dashboard and profile records take every claim about the work from the server's Passport", async () => {
   const part = {
     id: "part-1",
     project_id: "proj-1",
@@ -120,6 +120,20 @@ test("passport loader separates mentor-assessed observations, self-reported skil
   };
   const api = {
     getMe: async () => ok({ id: "stu-1", display_name: "Ama Mensah", email: "ama@example.edu", account_status: "active" }),
+    getStudentProfile: async () => ok(null),
+    getMyPassport: async () => ok({ student_user_id: "stu-1", student_display_name: "Ama Mensah", entries: [{
+      participation_id: "part-1", project_id: "proj-1", project_title: "Offline Clinic Sync", project_description: "Synthetic",
+      organization_name: "Synthetic Clinic", organization_verified: false, participation_status: "completed",
+      started_at: "2026-11-01T10:00:00Z", completed_at: "2026-11-15T10:00:00Z", verified: false, limits: [], data_origin: "synthetic",
+      deliverables: [{
+        submission_id: "sub-1", milestone_index: 0, milestone_title: "Milestone 1", revision_no: 1, submitted_at: "2026-11-02T10:00:00Z",
+        summary: "Queue", contribution_statement: "Implemented IndexedDB queue.", artifacts: [],
+        provenance: ["self_reported", "platform_recorded", "mentor_reviewed"],
+        mentor_review: { review_id: "mr-1", mentor_name: "Kojo", decision: "reviewed", reviewed_at: "2026-11-02T12:00:00Z", corrected: false,
+          observations: [{ criterion_text: "Offline Resilience", score: 5, observation: "Verified queue retry" }], feedback: "Clean implementation." },
+        organization_review: { review_id: "or-2", reviewer_name: "Esi", decision: "rejected", criteria_results: [], explanation: "Corrected decision.", reviewed_at: "2026-11-03T14:00:00Z", corrected: true },
+      }],
+    }] }),
     getMyApplications: async () => ok([{ id: "app-1", declared_skills: ["TypeScript", "SQLite"] }]),
     getMyParticipations: async () => ok([{ id: "part-1", status: "completed", created_at: "2026-11-01T10:00:00Z" }]),
     getParticipation: async () => ok(part),
@@ -135,8 +149,8 @@ test("passport loader separates mentor-assessed observations, self-reported skil
       id: "mr-1",
       author_user_id: "mentor-uuid-1234",
       decision: "reviewed",
-      observations: [{ criterion: "Offline Resilience", rating: "strong", evidence: "Verified queue retry" }],
-      participant_feedback: "Clean implementation.",
+      observations: [],
+      participant_feedback: null,
       manager_summary: "Ready for acceptance.",
       created_at: "2026-11-02T12:00:00Z",
     }]),
@@ -154,13 +168,12 @@ test("passport loader separates mentor-assessed observations, self-reported skil
   assert.equal(passport.assessedSkills[0].name, "Offline Resilience");
   assert.equal(passport.selfReportedSkills.length, 2);
   assert.equal(passport.projectAssertions.length, 1);
-  assert.deepEqual(passport.projectAssertions[0].evidenceTiers, {
-    identityChecked: true,
-    workSubmitted: true,
-    mentorReviewed: true,
-    deliverableAccepted: true,
-  });
+  // The original review said "accepted"; the server knows it was corrected.
+  assert.equal(passport.projectAssertions[0].evidenceTiers.deliverableAccepted, false);
+  assert.equal(passport.projectAssertions[0].organizationVerified, false);
+  assert.equal(passport.projectAssertions[0].organizationName, "Synthetic Clinic");
   assert.equal(recentDecisions.length, 2);
+  assert.doesNotMatch(JSON.stringify({ passport, recentDecisions }), /Ready for acceptance/, "the manager's summary is never shown to the student");
   assert.deepEqual(passportSummary, {
     verifiedClaimsCount: 1,
     completedProjectsCount: 1,
