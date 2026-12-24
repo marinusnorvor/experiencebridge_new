@@ -3,6 +3,7 @@ name: Frontend CI
 on:
   pull_request:
     branches:
+      - test
       - staging
       - main
     types:
@@ -10,6 +11,9 @@ on:
       - synchronize
       - reopened
       - ready_for_review
+  push:
+    branches:
+      - test
 
 permissions:
   contents: read
@@ -24,9 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-      NEXT_PUBLIC_API_BASE_URL: https://experiencebridge-neon.vercel.app
+      NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8000
       NEXT_PUBLIC_APP_ENV: development
 
     steps:
@@ -50,6 +52,22 @@ jobs:
 
       - name: Check TypeScript
         run: npm run typecheck --workspace=web
+
+      # One unit test checks web payloads against the real API models, so it needs the API environment.
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: apps/api/requirements.txt
+
+      - name: Create the API environment
+        run: |
+          python -m venv apps/api/.venv
+          apps/api/.venv/bin/python -m pip install --disable-pip-version-check -r apps/api/requirements.txt
+
+      - name: Run unit tests
+        run: npm test --workspace=web
 
       - name: Build production frontend
         run: npm run build --workspace=web

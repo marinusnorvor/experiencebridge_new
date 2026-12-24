@@ -1,9 +1,6 @@
 """Opt-in router tests using synthetic data in one rolled-back staging transaction."""
-from urllib.parse import urlsplit
-import os
 import uuid
 
-import pytest
 from fastapi import Depends
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, insert, update
@@ -19,14 +16,11 @@ from app.identity.dependencies import require_global_role
 from app.identity.models import User, UserRoleGrant
 from app.organizations.models import Organization, OrganizationMembership
 from app.main import create_app
+from app.tests.database_guard import database_url
 
 
 def test_draft_router_synthetic_flow_on_verified_staging():
-    url = os.environ.get("EB_AUTH_STAGING_TEST_URL")
-    if not url:
-        pytest.skip("Explicit verified staging connection not provided")
-    if not ((urlsplit(url).hostname or "").startswith("ep-ancient-truth-zavsgzpz-pooler.") and (urlsplit(url).hostname or "").endswith(".aws.neon.tech")):
-        pytest.fail("Refusing a connection other than the verified staging pooled endpoint")
+    url = database_url()
     engine = create_engine(normalize_sqlalchemy_postgres_url(url), poolclass=NullPool, hide_parameters=True)
     with engine.connect() as connection:
         outer = connection.begin()
