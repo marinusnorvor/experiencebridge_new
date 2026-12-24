@@ -60,7 +60,7 @@ def test_explicit_production_never_loads_development_file(tmp_path,monkeypatch):
 
 def test_build_demo_workflows_opt_in_is_default_off_and_works_in_production(monkeypatch):
     from app.core.errors import AppError
-    from app.projects.router import demonstration_environment
+    from app.core.access import demonstration_environment
     configure_auth(monkeypatch)
     monkeypatch.delenv("EB_BUILD_DEMO_WORKFLOWS", raising=False)
     default = Settings(_env_file=None, **production_values())

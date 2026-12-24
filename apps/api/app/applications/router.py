@@ -5,7 +5,6 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
-from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -34,7 +33,7 @@ from app.database.session import get_db
 from app.identity.dependencies import get_current_user
 from app.identity.models import User
 from app.projects.models import Project, TermsVersion
-from app.projects.router import (
+from app.core.access import (
     command_response,
     demonstration_environment,
     headers,

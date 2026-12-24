@@ -24,19 +24,18 @@ from app.assessments.schemas import (
     SubmissionPatch,
     SubmissionRead,
 )
-from app.core.commands import audit, ensure_utc, execute, fail, precondition
+from app.core.commands import audit, execute, fail, precondition
 from app.database.session import get_db
 from app.identity.dependencies import get_current_user
 from app.identity.models import User
 from app.mentorship.models import MentorAssignment
 from app.projects.models import Project
-from app.projects.router import (
+from app.core.access import (
     command_response,
     demonstration_environment,
     headers,
     membership,
     read_record,
-    require_manager,
     require_member,
     serialize,
 )

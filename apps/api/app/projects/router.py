@@ -1,392 +1,45 @@
-"""Checkpoint 1: real persistence and authorization, synthetic non-production records."""
+"""Projects, their terms, and the admin review that publishes them."""
 
-from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
 
+from app.core.access import (
+    Actor,
+    DB,
+    command_response,
+    demonstration_environment,
+    headers,
+    independent_admin,
+    membership,
+    page,
+    read_record,
+    require_admin,
+    require_manager,
+    require_member,
+    serialize,
+)
 from app.core.commands import audit, digest, execute, fail, precondition
-from app.database.session import get_db
-from app.identity.dependencies import get_active_settings, get_current_user
 from app.identity.models import User
-from app.identity.service import get_active_role_grants
-from app.organizations.models import Organization, OrganizationMembership
+from app.organizations.models import Organization
 from app.projects.models import ModerationDecision, Project, TermsVersion
+from app.projects.queries import add_latest_moderation, add_published_terms_ids, moderation_summaries
 from app.projects.schemas import (
-    OPTIONAL_PLANNING_FIELDS, DecisionInput, Empty, OrganizationCreate, ProjectCreate, RequiredReason, SubmitProject, TermsCreate,
-    OrganizationRead, OrganizationPage, ProjectRead, ProjectPage, TermsRead, ProjectReviewPage,
-    AdminStats, AuditLogPage, AdminUserOversightPage, AdminApplicationOversightPage, AdminParticipationOversightPage,
-    AdminProjectPage, OrganizationStatus, ProjectStatus, ApplicationStatus, ParticipationStatus, GlobalRole,
+    DecisionInput,
+    Empty,
+    OPTIONAL_PLANNING_FIELDS,
+    ProjectCreate,
+    ProjectPage,
+    ProjectRead,
+    ProjectReviewPage,
+    RequiredReason,
+    SubmitProject,
+    TermsCreate,
+    TermsRead,
 )
 
-
-def demonstration_environment(settings=Depends(get_active_settings)):
-    # EB_BUILD_DEMO_WORKFLOWS is an explicit, default-off opt-in approved by the team
-    # for the XANIX BUILD judging deployment, which holds synthetic demo data only.
-    if getattr(settings, "build_demo_workflows", False) is True:
-        return
-    if settings.app_env not in {"development", "test"} or settings.neon_branch not in {"development", "test"}:
-        fail("FORBIDDEN", "This synthetic supervisor workflow is available only in development/test.", 403)
-
-
 router = APIRouter(tags=["Supervisor workflow"], dependencies=[Depends(demonstration_environment)])
-DB = Annotated[Session, Depends(get_db)]
-Actor = Annotated[User, Depends(get_current_user)]
-
-
-def read_record(db, model, record_id, lock=False):
-    query = select(model).where(model.id == record_id)
-    if lock:
-        query = query.with_for_update().execution_options(populate_existing=True)
-    record = db.scalar(query)
-    if not record:
-        fail("NOT_FOUND", "Resource unavailable.", 404)
-    return record
-
-
-def membership(db, org_id, user_id, roles=None):
-    query = select(OrganizationMembership).where(
-        OrganizationMembership.organization_id == org_id,
-        OrganizationMembership.user_id == user_id, OrganizationMembership.status == "active",
-    )
-    if roles:
-        query = query.where(OrganizationMembership.role.in_(roles))
-    return db.scalar(query)
-
-
-def require_member(db, org_id, user, roles=None):
-    if not membership(db, org_id, user.id, roles):
-        fail("NOT_FOUND", "Organization unavailable.", 404)
-
-
-def require_manager(db, project, user):
-    require_member(db, project.organization_id, user, ["owner", "project_manager"])
-    if project.project_manager_user_id != user.id:
-        fail("FORBIDDEN", "This action requires the assigned project manager.", 403)
-
-
-def require_admin(user):
-    if "platform_admin" not in get_active_role_grants(user):
-        fail("FORBIDDEN", "An active platform administrator is required.", 403)
-
-
-INDEPENDENCE_MESSAGES = {
-    "organization": "You can't review this organisation because your account created it or belongs to it. "
-                    "Another administrator must review it.",
-    "project": "You can't review this project because your account created its organisation or belongs to it. "
-               "Another administrator must review it.",
-}
-
-
-def independent_admin(db, org, user, subject="organization"):
-    require_admin(user)
-    if org.created_by_user_id == user.id or membership(db, org.id, user.id):
-        fail("FORBIDDEN", INDEPENDENCE_MESSAGES[subject], 403)
-
-
-def serialize(record):
-    return jsonable_encoder({column.key: getattr(record, column.key) for column in record.__table__.columns})
-
-
-def headers(response, record):
-    response.headers["ETag"] = f'"{record.row_version}"'
-    response.headers["Cache-Control"] = "no-store, private"
-
-
-def command_response(response, result):
-    response.headers["ETag"] = f'"{result["row_version"]}"'
-    response.headers["Cache-Control"] = "no-store, private"
-    return result
-
-
-def page(records):
-    return {"items": [serialize(r) for r in records], "next_cursor": None}
-
-
-@router.post("/organizations", status_code=201, response_model=OrganizationRead)
-def create_organization(body: OrganizationCreate, request: Request, response: Response, db: DB, user: Actor):
-    def action():
-        org = Organization(**body.model_dump(), created_by_user_id=user.id)
-        db.add(org)
-        db.flush()
-        db.add(OrganizationMembership(organization_id=org.id, user_id=user.id, role="owner"))
-        audit(db, user, request, "organization.created", org, data_origin="synthetic")
-        return serialize(org)
-    return command_response(response, execute(db, user, request, body.model_dump(mode="json"), lambda: None, action))
-
-
-@router.get("/me/organizations", response_model=OrganizationPage)
-def my_organizations(response: Response, db: DB, user: Actor):
-    response.headers["Cache-Control"] = "no-store, private"
-    return page(db.scalars(select(Organization).where(Organization.id.in_(
-        select(OrganizationMembership.organization_id).where(
-            OrganizationMembership.user_id == user.id, OrganizationMembership.status == "active"
-        )
-    )).order_by(Organization.created_at.desc())).all())
-
-
-@router.get("/organizations/{org_id}", response_model=OrganizationRead)
-def get_organization(org_id: UUID, response: Response, db: DB, user: Actor):
-    require_member(db, org_id, user)
-    org = read_record(db, Organization, org_id)
-    headers(response, org)
-    return serialize(org)
-
-
-@router.post("/organizations/{org_id}/submit-verification", response_model=OrganizationRead)
-def submit_organization(org_id: UUID, body: Empty, request: Request, response: Response, db: DB, user: Actor):
-    def action():
-        org = read_record(db, Organization, org_id, True)
-        precondition(request, org)
-        if org.verification_status not in {"draft", "changes_requested"}:
-            fail("INVALID_STATE", "Only a draft or changes-requested organization can be submitted.")
-        org.verification_status = "submitted"
-        org.row_version += 1
-        audit(db, user, request, "organization.verification_submitted", org)
-        return serialize(org)
-    return command_response(response, execute(db, user, request, {},
-        lambda: require_member(db, org_id, user, ["owner"]), action))
-
-
-@router.get("/admin/organizations/pending", response_model=OrganizationPage)
-def organization_queue(response: Response, db: DB, user: Actor):
-    require_admin(user)
-    response.headers["Cache-Control"] = "no-store, private"
-    return page(db.scalars(select(Organization).where(Organization.verification_status == "submitted").order_by(Organization.created_at, Organization.id)).all())
-
-
-@router.post("/admin/organizations/{org_id}/decisions", response_model=OrganizationRead)
-def organization_decision(org_id: UUID, body: DecisionInput, request: Request, response: Response, db: DB, user: Actor):
-    def authorize():
-        independent_admin(db, read_record(db, Organization, org_id), user)
-    def action():
-        org = read_record(db, Organization, org_id, True)
-        precondition(request, org)
-        if org.verification_status != "submitted" or body.decision not in {"verify", "request_changes", "reject"}:
-            fail("INVALID_STATE", "A submitted organization and a valid moderation decision are required.")
-        if body.terms_version_id or body.snapshot_hash:
-            fail("VALIDATION_ERROR", "Organization decisions do not accept project terms.", 422)
-        org.verification_status = {"verify": "verified", "request_changes": "changes_requested", "reject": "rejected"}[body.decision]
-        org.row_version += 1
-        db.add(ModerationDecision(organization_id=org.id, admin_user_id=user.id,
-            decision=body.decision, explanation=body.explanation))
-        audit(db, user, request, "organization.verification_decided", org, decision=body.decision)
-        return serialize(org)
-    return command_response(response, execute(db, user, request, body.model_dump(mode="json"), authorize, action))
-
-
-@router.get("/admin/stats", response_model=AdminStats)
-def admin_stats(response: Response, db: DB, user: Actor):
-    """Live aggregate counts read directly from the database (no cached or synthetic values)."""
-    require_admin(user)
-    response.headers["Cache-Control"] = "no-store, private"
-
-    from app.applications.models import Application, Offer, Participation
-    from app.assessments.models import Submission
-    from app.core.commands import AuditEvent
-    from app.identity.models import UserRoleGrant
-    from app.mentorship.models import MentorProfile
-
-    def breakdown(column, id_column):
-        counts = {status: count for status, count in db.execute(select(column, func.count(id_column)).group_by(column)).all()}
-        counts["total"] = sum(counts.values())
-        return counts
-
-    users = {role: count for role, count in db.execute(
-        select(UserRoleGrant.role, func.count(UserRoleGrant.user_id.distinct()))
-        .where(UserRoleGrant.revoked_at.is_(None)).group_by(UserRoleGrant.role)
-    ).all()}
-    users["total"] = db.scalar(select(func.count(User.id))) or 0
-
-    return {
-        "organizations": breakdown(Organization.verification_status, Organization.id),
-        "projects": breakdown(Project.status, Project.id),
-        "mentors": breakdown(MentorProfile.eligibility_status, MentorProfile.id),
-        "applications": breakdown(Application.status, Application.id),
-        "offers": breakdown(Offer.status, Offer.id),
-        "participations": breakdown(Participation.status, Participation.id),
-        "submissions": breakdown(Submission.status, Submission.id),
-        "users": users,
-        "total_audit_events": db.scalar(select(func.count(AuditEvent.id))) or 0,
-    }
-
-
-@router.get("/admin/audit-logs", response_model=AuditLogPage)
-def admin_audit_logs(
-    response: Response,
-    db: DB,
-    user: Actor,
-    limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0),
-    event_type: str | None = Query(None, max_length=80),
-):
-    require_admin(user)
-    response.headers["Cache-Control"] = "no-store, private"
-    from app.core.commands import AuditEvent
-
-    filters = [AuditEvent.event_type == event_type] if event_type else []
-    total = db.scalar(select(func.count(AuditEvent.id)).where(*filters)) or 0
-    rows = db.execute(
-        select(AuditEvent, User.email, User.display_name)
-        .outerjoin(User, AuditEvent.actor_user_id == User.id)
-        .where(*filters)
-        .order_by(AuditEvent.created_at.desc(), AuditEvent.id)
-        .offset(offset).limit(limit)
-    ).all()
-    items = [{
-        "id": event.id, "actor_user_id": event.actor_user_id, "actor_email": email, "actor_name": name,
-        "event_type": event.event_type, "entity_id": event.entity_id, "request_id": event.request_id,
-        "details": event.details or {}, "created_at": event.created_at, "row_version": event.row_version,
-    } for event, email, name in rows]
-    return {"items": items, "total": total, "limit": limit, "offset": offset}
-
-
-@router.get("/admin/organizations", response_model=OrganizationPage)
-def admin_all_organizations(
-    response: Response,
-    db: DB,
-    user: Actor,
-    status: OrganizationStatus | None = Query(None),
-    limit: int = Query(100, ge=1, le=200),
-    offset: int = Query(0, ge=0),
-):
-    require_admin(user)
-    response.headers["Cache-Control"] = "no-store, private"
-    query = select(Organization)
-    if status:
-        query = query.where(Organization.verification_status == status)
-    records = db.scalars(query.order_by(Organization.created_at.desc(), Organization.id).offset(offset).limit(limit)).all()
-    return {"items": [serialize(r) for r in records], "next_cursor": None}
-
-
-@router.get("/admin/projects", response_model=AdminProjectPage)
-def admin_all_projects(
-    response: Response,
-    db: DB,
-    user: Actor,
-    status: ProjectStatus | None = Query(None),
-    limit: int = Query(100, ge=1, le=200),
-    offset: int = Query(0, ge=0),
-):
-    """Every project across lifecycle states. Drafts carry no terms; none are invented."""
-    require_admin(user)
-    response.headers["Cache-Control"] = "no-store, private"
-    query = select(Project, Organization.display_name, Organization.verification_status).join(
-        Organization, Organization.id == Project.organization_id)
-    if status:
-        query = query.where(Project.status == status)
-    total = db.scalar(select(func.count(Project.id)).where(*( [Project.status == status] if status else []))) or 0
-    rows = db.execute(query.order_by(Project.created_at.desc(), Project.id).offset(offset).limit(limit)).all()
-    items = []
-    for project, org_name, org_status in rows:
-        version = project.submitted_terms_version or project.published_terms_version
-        terms = db.scalar(select(TermsVersion).where(
-            TermsVersion.project_id == project.id, TermsVersion.version_no == version)) if version else None
-        data = serialize(project)
-        add_published_terms_ids(db, [data], include_submitted=True)
-        items.append({"project": data, "terms": serialize(terms) if terms else None,
-                      "organization_name": org_name, "organization_verification_status": org_status})
-    return {"items": items, "total": total}
-
-
-@router.get("/admin/oversight/users", response_model=AdminUserOversightPage)
-def admin_oversight_users(
-    response: Response,
-    db: DB,
-    user: Actor,
-    role: GlobalRole | None = Query(None),
-    limit: int = Query(100, ge=1, le=200),
-    offset: int = Query(0, ge=0),
-):
-    require_admin(user)
-    response.headers["Cache-Control"] = "no-store, private"
-    from app.identity.models import UserRoleGrant
-
-    users_query = select(User)
-    if role:
-        users_query = users_query.where(User.id.in_(select(UserRoleGrant.user_id).where(
-            UserRoleGrant.role == role, UserRoleGrant.revoked_at.is_(None))))
-    total = db.scalar(select(func.count()).select_from(users_query.subquery())) or 0
-    users = db.scalars(users_query.order_by(User.created_at.desc(), User.id).offset(offset).limit(limit)).all()
-    items = [{
-        "id": u.id, "email": u.email, "display_name": u.display_name, "account_status": u.account_status,
-        "roles": [g.role for g in u.role_grants if g.revoked_at is None], "created_at": u.created_at,
-    } for u in users]
-    return {"items": items, "total": total}
-
-
-@router.get("/admin/oversight/applications", response_model=AdminApplicationOversightPage)
-def admin_oversight_applications(
-    response: Response,
-    db: DB,
-    user: Actor,
-    status: ApplicationStatus | None = Query(None),
-    limit: int = Query(100, ge=1, le=200),
-    offset: int = Query(0, ge=0),
-):
-    """Selection metadata only; motivation text and links stay with the organization review."""
-    require_admin(user)
-    response.headers["Cache-Control"] = "no-store, private"
-    from app.applications.models import Application, Offer
-
-    filters = [Application.status == status] if status else []
-    total = db.scalar(select(func.count(Application.id)).where(*filters)) or 0
-    latest_offer = (select(Offer.status).where(Offer.application_id == Application.id)
-                    .order_by(Offer.created_at.desc()).limit(1).correlate(Application).scalar_subquery())
-    rows = db.execute(
-        select(Application, Project.title, User.email, User.display_name, latest_offer.label("offer_status"))
-        .join(Project, Application.project_id == Project.id)
-        .join(User, Application.student_user_id == User.id)
-        .where(*filters).order_by(Application.created_at.desc(), Application.id).offset(offset).limit(limit)
-    ).all()
-    items = [{
-        "id": a.id, "project_id": a.project_id, "project_title": title, "student_user_id": a.student_user_id,
-        "student_email": email, "student_name": name, "status": a.status, "offer_status": offer_status,
-        "weekly_minutes_available": a.weekly_minutes_available, "created_at": a.created_at, "row_version": a.row_version,
-    } for a, title, email, name, offer_status in rows]
-    return {"items": items, "total": total}
-
-
-@router.get("/admin/oversight/participations", response_model=AdminParticipationOversightPage)
-def admin_oversight_participations(
-    response: Response,
-    db: DB,
-    user: Actor,
-    status: ParticipationStatus | None = Query(None),
-    limit: int = Query(100, ge=1, le=200),
-    offset: int = Query(0, ge=0),
-):
-    """Progress metadata only: submission counts by status, never evidence contents."""
-    require_admin(user)
-    response.headers["Cache-Control"] = "no-store, private"
-    from app.applications.models import Participation
-    from app.assessments.models import Submission
-
-    filters = [Participation.status == status] if status else []
-    total = db.scalar(select(func.count(Participation.id)).where(*filters)) or 0
-    rows = db.execute(
-        select(Participation, Project.title, User.email, User.display_name)
-        .join(Project, Participation.project_id == Project.id)
-        .join(User, Participation.student_user_id == User.id)
-        .where(*filters).order_by(Participation.created_at.desc(), Participation.id).offset(offset).limit(limit)
-    ).all()
-    ids = [part.id for part, *_ in rows]
-    counts: dict = {}
-    if ids:
-        for pid, sub_status, count in db.execute(
-            select(Submission.participation_id, Submission.status, func.count(Submission.id))
-            .where(Submission.participation_id.in_(ids)).group_by(Submission.participation_id, Submission.status)
-        ).all():
-            counts.setdefault(pid, {})[sub_status] = count
-    items = [{
-        "id": part.id, "project_id": part.project_id, "project_title": title, "student_user_id": part.student_user_id,
-        "student_email": email, "student_name": name, "status": part.status, "started_at": part.started_at,
-        "submission_counts": counts.get(part.id, {}), "created_at": part.created_at, "row_version": part.row_version,
-    } for part, title, email, name in rows]
-    return {"items": items, "total": total}
 
 
 def project_values(body):
@@ -465,49 +118,6 @@ def discover_projects(db: DB, q: str = Query(default="", max_length=100), limit:
     add_published_terms_ids(db, items)
     return {"items": items,
             "next_offset": offset + limit if len(records) > limit else None}
-
-
-def add_published_terms_ids(db, items, include_submitted=False):
-    """Expose the identifier of already-disclosed published terms (and submitted terms for org members)."""
-    if not items:
-        return
-    ids = [UUID(str(item["id"])) for item in items]
-    rows = db.execute(select(TermsVersion.project_id, TermsVersion.id).join(
-        Project, (Project.id == TermsVersion.project_id) &
-        (Project.published_terms_version == TermsVersion.version_no)
-    ).where(Project.id.in_(ids))).all()
-    terms = {str(project_id): str(version_id) for project_id, version_id in rows}
-    for item in items:
-        item["published_terms_version_id"] = terms.get(str(item["id"]))
-    if include_submitted:
-        sub_rows = db.execute(select(TermsVersion.project_id, TermsVersion.id).join(
-            Project, (Project.id == TermsVersion.project_id) &
-            (Project.submitted_terms_version == TermsVersion.version_no)
-        ).where(Project.id.in_(ids))).all()
-        sub_terms = {str(project_id): str(version_id) for project_id, version_id in sub_rows}
-        for item in items:
-            item["submitted_terms_version_id"] = sub_terms.get(str(item["id"]))
-
-
-def moderation_summaries(db, project_ids):
-    """Moderation history per project, newest first: decision, reason and time only (no admin identity)."""
-    if not project_ids:
-        return {}
-    rows = db.scalars(select(ModerationDecision).where(ModerationDecision.project_id.in_(project_ids))
-                      .order_by(ModerationDecision.created_at.desc(), ModerationDecision.id)).all()
-    result = {}
-    for row in rows:
-        result.setdefault(str(row.project_id), []).append(
-            {"decision": row.decision, "explanation": row.explanation, "decided_at": row.created_at})
-    return result
-
-
-def add_latest_moderation(db, items):
-    """Org members see the latest admin decision and its reason on their own projects."""
-    history = moderation_summaries(db, [UUID(str(item["id"])) for item in items])
-    for item in items:
-        decisions = history.get(str(item["id"]))
-        item["latest_moderation"] = decisions[0] if decisions else None
 
 
 def public_project(project):
@@ -706,7 +316,7 @@ def start_project(project_id: UUID, body: Empty, request: Request, response: Res
                 )
             )
             if not accepted_assignment:
-                fail("MENTOR_REQUIRED", f"Participant does not have an accepted mentor assignment.")
+                fail("MENTOR_REQUIRED", "Participant does not have an accepted mentor assignment.")
             from app.mentorship.router import require_eligible_mentor
             require_eligible_mentor(db, project, part.student_user_id, accepted_assignment.mentor_user_id)
             part.started_at = now

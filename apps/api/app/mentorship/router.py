@@ -26,7 +26,7 @@ from app.mentorship.schemas import (
     MentorProfileWrite,
 )
 from app.projects.models import Project
-from app.projects.router import (
+from app.core.access import (
     command_response,
     demonstration_environment,
     headers,

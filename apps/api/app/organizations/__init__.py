@@ -1,8 +1,8 @@
-"""Organization domain metadata; supervisor operations register with the project workflow."""
+"""Organization domain metadata. Routes live in router.py and are registered in app/api/router.py."""
 
 from __future__ import annotations
 
-from app.core.domains import DomainModuleSpec, create_domain_router
+from app.core.domains import DomainModuleSpec
 
 MODULE_SPEC = DomainModuleSpec(
     key="organizations",
@@ -25,6 +25,4 @@ MODULE_SPEC = DomainModuleSpec(
     ),
 )
 
-router = create_domain_router(MODULE_SPEC)
-
-__all__ = ["MODULE_SPEC", "router"]
+__all__ = ["MODULE_SPEC"]
