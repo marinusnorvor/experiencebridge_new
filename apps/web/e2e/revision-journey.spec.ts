@@ -4,7 +4,8 @@ import { signInAsAdmin } from "./admin-session";
 
 /**
  * Revisions and corrections: the mentor asks for changes → the student sends a revision from the previous text →
- * the mentor reviews the latest version, then corrects that review → the student sees every version and review.
+ * the mentor reviews the latest version, then corrects that review → the student sees every version and review →
+ * the organisation accepts and corrects its decision → everyone can report a concern → a cancelled project says so.
  *
  * Synthetic test accounts only (example.com), created on a local database.
  */
@@ -16,17 +17,14 @@ const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? "";
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? "";
 
 class Api {
-  private csrf = "";
   constructor(private request: APIRequestContext, private origin: string) {}
   private async token() {
     const r = await this.request.get("/api/v1/auth/csrf", { headers: { Origin: this.origin } });
-    this.csrf = (await r.json()).csrf_token;
-    return this.csrf;
+    return (await r.json()).csrf_token as string;
   }
   async login(email: string, password: string) {
     const r = await this.request.post("/api/v1/auth/login", { headers: { Origin: this.origin, "X-CSRF-Token": await this.token() }, data: { email, password } });
     expect(r.status(), `login ${email}`).toBe(200);
-    await this.token();
   }
   async register(name: string, email: string) {
     const r = await this.request.post("/api/v1/auth/register", { headers: { Origin: this.origin, "X-CSRF-Token": await this.token() }, data: { display_name: name, email, password: PASSWORD } });
@@ -39,8 +37,8 @@ class Api {
     return r.json();
   }
   async send(method: "post" | "put", path: string, body: object, rowVersion?: number) {
-    if (!this.csrf) await this.token();
-    const headers: Record<string, string> = { Origin: this.origin, "X-CSRF-Token": this.csrf, "Idempotency-Key": randomUUID() };
+    // The page in the same browser replaces the token, so fetch a new one for every write.
+    const headers: Record<string, string> = { Origin: this.origin, "X-CSRF-Token": await this.token(), "Idempotency-Key": randomUUID() };
     if (rowVersion !== undefined) headers["If-Match"] = `"${rowVersion}"`;
     const r = await this.request[method](`/api/v1${path}`, { headers, data: body });
     expect([200, 201], `${method} ${path} → ${r.status()} ${await r.text()}`).toContain(r.status());
@@ -157,6 +155,53 @@ test("a revision keeps the earlier version, and a corrected review keeps the ori
     await expect(page.getByRole("article", { name: "Working prototype, version 1" })).toContainText("replaced by version 2");
     // No sideways scrolling on a phone.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  });
+
+  await test.step("organisation accepts, then corrects its decision (UI)", async () => {
+    const submissions = (await org!.api.get(`/participations/${participationId}/submissions`)).items as { id: string; revision_no: number; row_version: number }[];
+    const latest = submissions.find((s) => s.revision_no === 2)!;
+    await org!.api.post(`/submissions/${latest.id}/organization-reviews`, { decision: "accepted", criteria_results: [{ criterion_text: "Form validates required fields", met: true, explanation: "Checked it." }], explanation: "Every field is checked." }, latest.row_version);
+
+    const page = org!.page;
+    await page.goto(`/organization/reviews?submission=${latest.id}`);
+    await page.getByRole("button", { name: "Correct this decision" }).click();
+    const dialog = page.getByRole("dialog", { name: "Correct your decision" });
+    await dialog.getByLabel("Decision", { exact: true }).selectOption("revisions_requested");
+    await dialog.getByLabel("Explanation").fill("The date field still accepts a day in the past.");
+    await dialog.getByRole("button", { name: "Save correction" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("why you're correcting it");
+    await dialog.getByLabel("Why are you correcting it?").fill("I missed the date field the first time.");
+    await dialog.getByRole("button", { name: "Save correction" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Why it was corrected: I missed the date field the first time.")).toBeVisible();
+    await expect(page.getByText("Replaced by a correction")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  });
+
+  await test.step("mentor and organisation can report a concern (UI)", async () => {
+    const { project_id } = await org!.api.get(`/participations/${participationId}`);
+    for (const [person, path] of [[mentor!, `/mentor/participations/${participationId}`], [org!, `/organization/projects/${project_id}/workspace`]] as const) {
+      await person.page.goto(path);
+      await person.page.getByRole("button", { name: "Report a concern" }).click();
+      const dialog = person.page.getByRole("dialog");
+      await dialog.getByLabel("What is it about?").selectOption("other");
+      await dialog.getByLabel("How serious is it?").selectOption("low");
+      await dialog.getByLabel("What happened?").fill("Synthetic concern raised by a browser test.");
+      await dialog.getByRole("button", { name: "Send report" }).click();
+      await dialog.getByRole("button", { name: "Done" }).click();
+      await expect(person.page.getByText("Not looked at yet")).toHaveCount(1);
+    }
+  });
+
+  await test.step("student sees that the project was cancelled, and why (UI)", async () => {
+    const reason = "The programme funding for this work has ended.";
+    const { project_id } = await org!.api.get(`/participations/${participationId}`);
+    await org!.api.post(`/projects/${project_id}/cancel`, { explanation: reason }, (await org!.api.get(`/projects/${project_id}`)).row_version);
+    await student!.page.reload();
+    await expect(student!.page.getByText(`Reason given: ${reason}`)).toBeVisible();
+    await expect(student!.page.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(student!.page.getByText("Active", { exact: true })).toHaveCount(0);
+    await expect(student!.page.getByText("Verified organisation")).toHaveCount(0);
   });
 
   await Promise.all([org, admin, student, mentor].map((a) => a!.context.close()));

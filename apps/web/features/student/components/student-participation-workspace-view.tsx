@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { usePortalResource } from "@/lib/api/use-portal-resource";
 import { useVisibleRefresh } from "@/lib/api/use-visible-refresh";
 import { isPortalPresentationMode } from "@/lib/auth/portal-presentation";
-import { emptyWorkspace, loadWorkspace, saveEvidence } from "../lib/api-records";
+import { emptyWorkspace, loadWorkspaceWithProject, saveEvidence } from "../lib/api-records";
 import Link from "next/link";
 import { BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Pill, StatusBadge } from "@/components/ui/status-badge";
 import { usePathname } from "next/navigation";
 import { StudentParticipationActions } from "./student-participation-actions";
 import { StudentPortalHeader } from "./student-portal-header";
-import { StudentSafetyPanel } from "./student-safety-panel";
+import { SafetyPanel } from "@/components/app/safety-panel";
 import {
   syntheticParticipationDetails,
   syntheticParticipationsList,
@@ -178,7 +178,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
   const pathname = usePathname();
   const isDevPreview = Boolean(pathname?.startsWith("/dev/student"));
   const preview = isDevPreview || isPortalPresentationMode();
-  const live = usePortalResource(useCallback(api => loadWorkspace(api, participationId), [participationId]), !preview);
+  const live = usePortalResource(useCallback(api => loadWorkspaceWithProject(api, participationId), [participationId]), !preview);
   useVisibleRefresh(live.reload, !preview);
   const [actionError, setActionError] = useState("");
   const saving = useRef(false);
@@ -463,8 +463,8 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
                 <span className="text-xs font-bold text-slate-600">
                   {workspace.organizationName}
                 </span>
-                <Pill tone="gold"><BadgeCheck className="size-3.5" aria-hidden />Verified organisation</Pill>
-                <StatusBadge status="active" />
+                {preview && <Pill tone="gold"><BadgeCheck className="size-3.5" aria-hidden />Verified organisation</Pill>}
+                {(preview || live.data) && <StatusBadge status={workspace.status} />}
               </div>
 
               <h1 className="text-2xl font-semibold tracking-tight text-ink-900">
@@ -474,6 +474,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
               <p className="text-xs text-slate-500">
                 Started on {workspace.startedAt} • Target completion: {workspace.targetCompletionDate}
               </p>
+              {workspace.cancellationReason && <p role="status" className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger-text">The organisation cancelled this project. Reason given: {workspace.cancellationReason}</p>}
             </div>
 
             {!preview && <StudentParticipationActions workspace={workspace} getApi={live.getApi} reload={live.reload} />}
@@ -1138,7 +1139,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
                 </div>
               </div>
 
-              <StudentSafetyPanel participationId={participationId} projectTitle={workspace.projectTitle} preview={preview} />
+              <SafetyPanel heading="h4" target={{ participationId }} projectTitle={workspace.projectTitle} preview={preview} />
             </div>
           </div>
         )}

@@ -102,7 +102,7 @@ export async function loadOrganizationRecords(api: PortalApi, projects: ProjectR
       await Promise.all([...latest.values()].map(async sub => {
         const reviews = requireData(await api.getOrganizationReviews(sub.id));
         const mentorReviews = requireData(await api.getMentorReviews(sub.id));
-        const last = reviews[0];
+        const last = reviews.find(r => r.is_current);
         if (last?.decision === "accepted") {
           acceptedMilestones[project.id].push(sub.milestone_index);
         }
@@ -117,14 +117,14 @@ export async function loadOrganizationRecords(api: PortalApi, projects: ProjectR
           href: `/organization/reviews?submission=${sub.id}`,
           read: Boolean(last),
         });
-        submissions.push({ id: sub.id, projectId: project.id, title: subTitle,
+        submissions.push({ id: sub.id, participationId: part.id, projectId: project.id, title: subTitle,
           student: `Applicant ${part.student_user_id.slice(0, 6).toUpperCase()}`, criteria: milestones[sub.milestone_index]?.acceptance_criteria ?? [],
           versions: [{version: sub.revision_no, date: subDate, note: sub.summary,
             content: `${sub.contribution_statement}\n${(sub.artifacts ?? []).map(a => `${a.label}: ${a.url ?? a.excerpt ?? ""}`).join("\n")}`}],
           status: last?.decision === "accepted" ? "Accepted" : last?.decision === "rejected" ? "Rejected" : last ? "Changes requested" : "Awaiting review",
           reviews: reviews.map(r => ({version:sub.revision_no,decision:r.decision === "accepted" ? "Accepted" : r.decision === "rejected" ? "Rejected" : "Changes requested",rationale:r.explanation,
-            criteria:r.criteria_results.map(c => c.met),actor:r.reviewer_user_id,at:r.created_at})),
-          sharedMentorNote: mentorReviews.map(r => `${r.decision}: ${r.manager_summary ?? "No manager summary disclosed"}`).join("\n") || "No mentor assessment recorded.", rowVersion: sub.row_version });
+            criteria:r.criteria_results.map(c => c.met),actor:r.reviewer_user_id,at:r.created_at,replaced:!r.is_current,correctionReason:r.correction_reason ?? undefined})),
+          sharedMentorNote: mentorReviews.filter(r => r.is_current).map(r => `${r.decision}: ${r.manager_summary ?? "No manager summary disclosed"}`).join("\n") || "No mentor assessment recorded.", rowVersion: sub.row_version });
       }));
     }));
   }));

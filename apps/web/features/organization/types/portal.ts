@@ -21,11 +21,11 @@ export interface DemoApplication {
 export interface DemoMentor { id: string; name: string; skills: string; availability: string; eligible: boolean }
 export interface DemoInvitation { id: string; projectId: string; mentorId: string; status: "Pending" | "Accepted" | "Declined" | "Expired"; context: string }
 export interface DemoSubmission {
-  rowVersion?: number;
+  rowVersion?: number; participationId?: string;
   id: string; projectId: string; title: string; student: string; criteria: string[];
   versions: { version: number; date: string; note: string; content: string }[];
   status: "Awaiting review" | "Accepted" | "Changes requested" | "Rejected";
-  reviews: { version: number; decision: "Accepted" | "Changes requested" | "Rejected"; rationale: string; criteria: boolean[]; actor: string; at: string }[];
+  reviews: { version: number; decision: "Accepted" | "Changes requested" | "Rejected"; rationale: string; criteria: boolean[]; actor: string; at: string; replaced?: boolean; correctionReason?: string }[];
   sharedMentorNote: string;
 }
 export interface DemoMessage { id: string; projectId: string; author: string; body: string; at: string; read: boolean }

@@ -206,11 +206,27 @@ test("loadOrganizationRecords loads mentor invitations, accepted milestones, YYY
       criteria_results: [{ criterion_text: "Criterion A", met: true, explanation: "Verified" }],
       reviewer_user_id: "reviewer-1",
       created_at: "2026-11-03T16:00:00Z",
+      is_current: true,
+      correction_reason: "Checked the evidence again.",
+    }, {
+      id: "org-rev-0",
+      decision: "rejected",
+      explanation: "The evidence did not open.",
+      criteria_results: [],
+      reviewer_user_id: "reviewer-1",
+      created_at: "2026-11-03T15:00:00Z",
+      is_current: false,
     }]),
     getMentorReviews: async () => ok([{
       id: "men-rev-1",
       decision: "reviewed",
       manager_summary: "Strong offline architecture.",
+      is_current: true,
+    }, {
+      id: "men-rev-0",
+      decision: "unable_to_assess",
+      manager_summary: "Could not open the preview.",
+      is_current: false,
     }]),
   };
 
@@ -220,6 +236,9 @@ test("loadOrganizationRecords loads mentor invitations, accepted milestones, YYY
   assert.equal(records.invitations[0].status, "Pending");
   assert.equal(records.mentors.length, 1);
   assert.deepEqual(records.acceptedMilestones["proj-1"], [0]);
+  assert.equal(records.submissions[0].status, "Accepted");
+  assert.deepEqual(records.submissions[0].reviews.map((r) => [r.decision, r.replaced]), [["Accepted", false], ["Rejected", true]]);
+  assert.equal(records.submissions[0].sharedMentorNote, "reviewed: Strong offline architecture.");
   assert.equal(records.submissions[0].versions[0].date, "2026-11-03");
   assert.equal(formatDashboardDate(records.submissions[0].versions[0].date), "3 Nov");
   assert.equal(formatDashboardDate("2026-11-03T14:30:00Z"), "3 Nov");
