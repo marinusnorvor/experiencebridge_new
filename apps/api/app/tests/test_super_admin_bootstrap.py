@@ -46,7 +46,7 @@ def test_bootstrap_creates_super_admin_with_platform_admin_role(sqlite_db):
         app_env="test",
         neon_branch="test",
         super_admin_email="superadmin@experiencebridge.org",
-        super_admin_password=SecretStr("SuperAdminSecurePass123!"),
+        super_admin_password=SecretStr("test-only-admin-password"),
         super_admin_name="Main Super Administrator",
     )
     user = bootstrap_super_admin(sqlite_db, settings)
@@ -59,7 +59,7 @@ def test_bootstrap_creates_super_admin_with_platform_admin_role(sqlite_db):
     cred = sqlite_db.scalar(select(PasswordCredential).where(PasswordCredential.user_id == user.id))
     assert cred is not None
     assert cred.normalized_email == "superadmin@experiencebridge.org"
-    assert verify_password(cred.password_hash, "SuperAdminSecurePass123!")
+    assert verify_password(cred.password_hash, "test-only-admin-password")
 
     grant = sqlite_db.scalar(select(UserRoleGrant).where(UserRoleGrant.user_id == user.id))
     assert grant is not None
@@ -96,7 +96,7 @@ def test_bootstrap_restores_revoked_platform_admin_role(sqlite_db):
         app_env="test",
         neon_branch="test",
         super_admin_email="superadmin@experiencebridge.org",
-        super_admin_password=SecretStr("SuperAdminSecurePass123!"),
+        super_admin_password=SecretStr("test-only-admin-password"),
     )
     user = bootstrap_super_admin(sqlite_db, settings)
     assert user is not None
