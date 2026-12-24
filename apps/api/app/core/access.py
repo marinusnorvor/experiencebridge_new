@@ -64,6 +64,14 @@ def require_admin(user):
         fail("FORBIDDEN", "An active platform administrator is required.", 403)
 
 
+def refuse_if_on_hold(project):
+    """Call this before the version check, so people get this message and not "refresh and try again".
+    It must never hint that a report exists or who made it."""
+    if project.on_hold:
+        fail("PROJECT_PAUSED", "This project is paused while we look into something. "
+                               "You don't need to do anything yet.")
+
+
 INDEPENDENCE_MESSAGES = {
     "organization": "You can't review this organisation because your account created it or belongs to it. "
                     "Another administrator must review it.",

@@ -13,13 +13,14 @@ export function useAdminBadges() {
     ...liveQueryOptions,
     queryFn: async () => {
       const api = await getApi();
-      const [orgs, projects, mentors] = await Promise.all([api.getPendingOrganizations(), api.getPendingProjects(), api.getMentorProfilesForAdmin()]);
+      const [orgs, projects, mentors, reports] = await Promise.all([api.getPendingOrganizations(), api.getPendingProjects(), api.getMentorProfilesForAdmin(), api.getReports()]);
       return {
         orgs: orgs.data?.length ?? 0,
         projects: projects.data?.length ?? 0,
         mentors: (mentors.data ?? []).filter((m) => m.eligibility_status === "pending").length,
+        reports: (reports.data?.items ?? []).filter((r) => r.status !== "resolved").length,
       };
     },
   });
-  return data ?? { orgs: 0, projects: 0, mentors: 0 };
+  return data ?? { orgs: 0, projects: 0, mentors: 0, reports: 0 };
 }
