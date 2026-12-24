@@ -268,6 +268,7 @@ export interface ParticipationWorkspaceDetails {
     email?: string;
   };
   status: ParticipationStatus;
+  cancellationReason?: string;
   startedAt: string;
   targetCompletionDate: string;
   progressPercent: number;

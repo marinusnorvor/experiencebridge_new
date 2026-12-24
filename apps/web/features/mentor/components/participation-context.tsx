@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MentorReviewPanel } from "./mentor-review-panel";
+import { SafetyPanel } from "@/components/app/safety-panel";
 
 import type { MentorDashboardData } from "../lib/sample-dashboard-data";
 
@@ -260,6 +261,10 @@ export function ParticipationContext({
           <MentorReviewPanel participationId={assignment.participationId} />
         )}
       </section>
+
+      <div className="mt-6">
+        <SafetyPanel target={{ participationId: assignment.participationId }} projectTitle={assignment.projectTitle} preview={preview} />
+      </div>
     </main>
   );
 }

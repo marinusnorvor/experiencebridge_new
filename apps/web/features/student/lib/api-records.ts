@@ -41,7 +41,7 @@ export function mapApplication(record: ApplicationDetail, offer?: OfferDetail | 
     projectTitle: snapshot.title,
     organizationName: "Organisation",
     // A project can't be published unless its organisation is verified.
-    organizationVerified: true,
+    organizationVerified: false, // This record doesn't say, so no badge is shown.
     status: record.latest_offer?.status === "accepted" ? "accepted" : record.status,
     offerStatus: record.latest_offer?.status,
     appliedAt: record.created_at,
@@ -91,7 +91,7 @@ export function mapParticipation(part: ParticipationDetail): StudentParticipatio
     projectTitle: snapshot.title,
     organizationName: "Organisation",
     // A project can't be published unless its organisation is verified.
-    organizationVerified: true,
+    organizationVerified: false, // This record doesn't say, so no badge is shown.
     mentorName: "Not assigned yet",
     mentorStatus: "pending",
     status: part.status,
@@ -153,6 +153,13 @@ export function emptyWorkspace(id: string): ParticipationWorkspaceDetails {
     },
     isSyntheticDemo: true,
   };
+}
+
+/** The workspace plus why its project was cancelled, which only the project record says. */
+export async function loadWorkspaceWithProject(api: PortalApi, id: string): Promise<ParticipationWorkspaceDetails> {
+  const workspace = await loadWorkspace(api, id);
+  const project = requireData(await api.getProject(workspace.projectId));
+  return { ...workspace, cancellationReason: project.cancellation_reason ?? undefined };
 }
 
 export async function loadWorkspace(
@@ -265,7 +272,7 @@ export async function loadWorkspace(
     projectTitle: snapshot.title,
     organizationName: "Organisation",
     organizationContact: "Authorized Project Sponsor",
-    organizationVerificationStatus: "Verified",
+    organizationVerificationStatus: "Not supplied",
     status: part.status,
     startedAt: part.started_at ?? "Not started",
     targetCompletionDate: snapshot.scope.due_on,
