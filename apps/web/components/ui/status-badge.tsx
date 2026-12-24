@@ -17,6 +17,7 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
   revisions_requested: { tone: "warning", label: "Revisions requested" },
   unable_to_assess: { tone: "warning", label: "Unable to assess" },
   open: { tone: "brand", label: "Open" },
+  closed_to_applications: { tone: "warning", label: "Applications closed" },
   active: { tone: "brand", label: "Active" },
   approved: { tone: "brand", label: "Approved" },
   accepted: { tone: "brand", label: "Accepted" },
