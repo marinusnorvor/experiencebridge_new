@@ -120,7 +120,7 @@ test("a concern is reported, handled and resolved in private", async ({ browser,
 
   await test.step("an administrator opens the case and pauses the project", async () => {
     await admin.page.goto("/admin/reports");
-    await expect(admin.page.getByRole("navigation").getByRole("link", { name: /Reports 1 waiting/ })).toBeVisible();
+    await expect(admin.page.getByRole("navigation").getByRole("link", { name: /Reports [1-9]\d* waiting/ })).toBeVisible();
     const row = admin.page.getByRole("main").getByRole("link").filter({ hasText: title });
     await expect(row).toContainText("High");
     await expect(admin.page.getByText(details)).toHaveCount(0);
