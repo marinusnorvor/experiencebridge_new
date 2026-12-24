@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils/cn";
 import { adminHref, useAdminBase } from "./admin-base";
 import type { Portal } from "./portal-nav";
 import { termsSnapshot } from "@/features/student/lib/api-records";
+import { LIVE_INTERVAL_MS } from "@/lib/api/live-queries";
 
 export type ActionItem = { id: string; title: string; detail?: string; href: string; tone: "action" | "info" | "celebrate" };
 type Api = Awaited<ReturnType<ReturnType<typeof usePortalApi>["getApi"]>>;
@@ -102,7 +103,10 @@ export function useActionItems(portal: Portal) {
   return useQuery({
     queryKey: ["action-centre", portal],
     enabled: isSignedIn,
-    refetchInterval: 45_000,
+    // Admin queues are cheap to count and must update within seconds; other portals fan out more requests.
+    refetchInterval: portal === "admin" ? LIVE_INTERVAL_MS : 45_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
     queryFn: async () => loadItems(await getApi(), portal, adminBase),
   });
 }

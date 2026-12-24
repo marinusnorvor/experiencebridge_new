@@ -327,16 +327,20 @@ export async function saveEvidence(
   return recorded;
 }
 
+/** Terms versions are immutable once created, so polling only fetches the ones it hasn't seen. */
+const termsCache = new Map<string, TermsRead>();
+
 export async function loadOpportunities(api: PortalApi) {
-  const me = requireData(await api.getMe());
-  const projects = requireData(await api.getPublishedProjects());
+  const [meResult, projectsResult] = await Promise.all([api.getMe(), api.getPublishedProjects()]);
+  const me = requireData(meResult);
+  const projects = requireData(projectsResult);
   const opportunities = await Promise.all(
     projects.map(async (project) => {
       if (!project.published_terms_version_id)
         throw new Error("Published project is missing its terms reference.");
-      const terms = requireData(
-        await api.getTermsVersion(project.id, project.published_terms_version_id)
-      );
+      const termsId = project.published_terms_version_id;
+      const terms = termsCache.get(termsId) ?? requireData(await api.getTermsVersion(project.id, termsId));
+      termsCache.set(termsId, terms);
       const snapshot = termsSnapshot(terms);
       const durationWeeks = computeDurationWeeks(snapshot.scope.start_on, snapshot.scope.due_on);
       const weeklyHours = computeWeeklyHours(

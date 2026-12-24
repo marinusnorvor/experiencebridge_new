@@ -98,11 +98,8 @@ export interface AdminProjectItem {
   organization_verification_status?: string | null;
 }
 
-export interface AdminProjectReviewItem {
-  project: ProjectRead;
-  terms?: TermsRead | null;
-  organization_name?: string | null;
-}
+/** GET /admin/projects/pending item: the full submission an administrator reviews. */
+export type AdminProjectReviewItem = ProjectReviewItem;
 
 export interface AdminAuditLogItem {
   id: string;
@@ -154,15 +151,25 @@ export interface AdminParticipationOversightItem {
   row_version: number;
 }
 
-function apiError(payload: unknown, fallback: string): string {
+/** Plain-language versions of the API's technical concurrency errors. */
+const HUMAN_ERRORS: Record<string, string> = {
+  STALE_VERSION: "This changed while you were looking at it. Refresh to see the latest version, then try again.",
+  PRECONDITION_REQUIRED: "This page is out of date. Refresh and try again.",
+  IDEMPOTENCY_CONFLICT: "That action was already sent. Refresh to see the result.",
+  TERMS_CHANGED: "The project changed after it was submitted. Refresh to review the latest version.",
+};
+
+/** The server's message is written for people; show it as-is. The fallback is only for when there is none. */
+export function apiError(payload: unknown, fallback: string): string {
   if (payload && typeof payload === "object" && "error" in payload) {
-    const detail = (payload as { error?: { message?: unknown; field_errors?: unknown } }).error;
+    const detail = (payload as { error?: { code?: unknown; message?: unknown; field_errors?: unknown } }).error;
+    if (typeof detail?.code === "string" && HUMAN_ERRORS[detail.code]) return HUMAN_ERRORS[detail.code];
     if (typeof detail?.message === "string") {
       const fields = detail.field_errors;
       const explanations = fields && typeof fields === "object" && !Array.isArray(fields)
         ? Object.entries(fields).flatMap(([field, messages]) => Array.isArray(messages)
           ? messages.filter((message): message is string => typeof message === "string").map(message => `${field}: ${message}`) : []) : [];
-      return `${fallback}: ${detail.message}${explanations.length ? ` ${explanations.join("; ")}` : ""}`;
+      return `${detail.message}${explanations.length ? ` ${explanations.join("; ")}` : ""}`;
     }
   }
   return fallback;

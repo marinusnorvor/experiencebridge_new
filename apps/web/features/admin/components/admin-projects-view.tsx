@@ -1,343 +1,331 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { termsSnapshot } from "../../student/lib/api-records";
-import { usePortalApi, type AdminProjectItem, type AdminProjectReviewItem } from "@/lib/api/portal-api";
+import { useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { PageHeader } from "@/components/ui/primitives";
+import { Building2, CalendarDays, ChevronDown, Inbox, ShieldCheck, UserRound } from "lucide-react";
+import type { ModerationSummary } from "@experiencebridge/api-client";
+import { usePortalApi, type AdminProjectReviewItem } from "@/lib/api/portal-api";
+import { liveQueryOptions, queryKeys, useRefreshProjectFlow } from "@/lib/api/live-queries";
+import { termsSnapshot, computeDurationWeeks } from "../../student/lib/api-records";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
+import { Field, Textarea } from "@/components/ui/field";
+import { Card, CardHeader, EmptyState, PageHeader, Skeleton } from "@/components/ui/primitives";
+import { Pill, StatusBadge } from "@/components/ui/status-badge";
+import { cn } from "@/lib/utils/cn";
+
+type Decision = "approve" | "request_changes" | "reject";
+type Scope = {
+  scope_in?: string; scope_out?: string; estimated_minutes?: number; start_on?: string; due_on?: string;
+  milestones?: { title: string; due_on: string; acceptance_criteria?: string[] }[];
+  intended_users?: string; success_outcome?: string; skills?: string[]; difficulty?: string; eligibility?: string; required_evidence?: string;
+};
+
+const MIN_REASON = 10;
+const DEFAULT_APPROVAL_NOTE = "Approved: scope, pay, ownership and confidentiality terms checked.";
+const DECISION_LABEL: Record<string, string> = { approve: "Approved", request_changes: "Changes requested", reject: "Rejected", verify: "Verified" };
+const fmtDate = (value?: string | null) => value ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "Not set";
 
 export function AdminProjectsView() {
   const { getApi, isSignedIn } = usePortalApi();
-  const [pendingProjects, setPendingProjects] = useState<AdminProjectReviewItem[]>([]);
-  const [allProjects, setAllProjects] = useState<AdminProjectItem[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [decisionReasons, setDecisionReasons] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-  const [actionBusy, setActionBusy] = useState(false);
-  const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    async function fetchProjects() {
-      try {
-        const api = await getApi();
-        const [pendingRes, allRes] = await Promise.all([
-          api.getPendingProjects(),
-          api.getAllProjects(statusFilter === "all" ? undefined : statusFilter),
-        ]);
-        if (!active) return;
-        if (pendingRes.data) setPendingProjects(pendingRes.data);
-        if (allRes.data) setAllProjects(allRes.data);
-      } catch {
-        if (!active) return;
-        setNotification({
-          type: "error",
-          message: "We couldn't load projects. Check your connection and refresh the page.",
-        });
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void fetchProjects();
-    return () => {
-      active = false;
-    };
-  }, [getApi, isSignedIn, statusFilter, refreshTrigger]);
-
-  const handleDecision = async (
-    item: AdminProjectReviewItem,
-    decision: "approve" | "reject" | "request_changes"
-  ) => {
-    const reason = decisionReasons[item.project.id]?.trim() ?? "";
-    if (reason.length < 10) {
-      setNotification({ type: "error", message: "Write a short reason (at least 10 characters). The organisation sees it." });
-      return;
-    }
-
-    setActionBusy(true);
-    setNotification(null);
-    try {
-      const api = await getApi();
-      const res = await api.decideProject(
-        item.project.id,
-        item.project.row_version,
-        decision,
-        reason,
-        item.terms?.id,
-        item.terms?.content_hash
-      );
-      if (res.error) {
-        setNotification({ type: "error", message: res.error });
-      } else {
-        toast.success(decision === "approve" ? `${item.project.title} is now live for students` : decision === "request_changes" ? "Changes requested" : "Project rejected");
-        setDecisionReasons((prev) => ({ ...prev, [item.project.id]: "" }));
-        setRefreshTrigger((prev) => prev + 1);
-      }
-    } catch {
-      setNotification({ type: "error", message: "That decision didn't save. Check your connection and try again." });
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
-  const filteredProjects = allProjects.filter((item) => {
-    if (searchQuery.trim() && !item.project.title.toLowerCase().includes(searchQuery.toLowerCase())) {
-      return false;
-    }
-    return true;
+  const pending = useQuery({
+    queryKey: queryKeys.adminPendingProjects,
+    enabled: isSignedIn,
+    ...liveQueryOptions,
+    queryFn: async () => {
+      const res = await (await getApi()).getPendingProjects();
+      if (res.error || !res.data) throw new Error(res.error ?? "We couldn't load the review queue.");
+      return res.data;
+    },
   });
+  const all = useQuery({
+    queryKey: queryKeys.adminProjects(statusFilter),
+    enabled: isSignedIn,
+    ...liveQueryOptions,
+    refetchInterval: 10_000,
+    queryFn: async () => {
+      const res = await (await getApi()).getAllProjects(statusFilter === "all" ? undefined : statusFilter);
+      if (res.error || !res.data) throw new Error(res.error ?? "We couldn't load projects.");
+      return res.data;
+    },
+  });
+
+  const queue = pending.data ?? [];
+  const filteredProjects = (all.data ?? []).filter((item) => !searchQuery.trim() || item.project.title.toLowerCase().includes(searchQuery.trim().toLowerCase()));
 
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="Admin" title="Projects" description="Check the scope, pay, ownership terms and milestones before a project goes live to students." />
 
-      {notification && (
-        <div
-          role="alert" className={`rounded-xl border p-4 text-sm ${
-            notification.type === "success"
-              ? "border-success/25 bg-success-bg text-success-text"
-              : "border-danger/25 bg-danger-bg text-danger-text"
-          }`}
-        >
-          {notification.message}
+      <Card>
+        <CardHeader
+          title={<span id="project-queue-heading">Awaiting review</span>}
+          description="Approve to publish, ask for changes, or reject. The organisation sees your reason."
+          action={<Pill tone={queue.length ? "brand" : "neutral"}>{queue.length} waiting</Pill>}
+        />
+        <div className="p-4 sm:p-5" aria-labelledby="project-queue-heading" aria-live="polite">
+          {pending.isPending ? (
+            <div className="space-y-3" aria-label="Loading"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
+          ) : pending.isError && !pending.data ? (
+            <div role="alert" className="rounded-xl border border-danger/25 bg-danger-bg p-4 text-sm text-danger-text">
+              {pending.error.message} <Button size="sm" variant="secondary" className="ml-2" onClick={() => void pending.refetch()}>Try again</Button>
+            </div>
+          ) : queue.length === 0 ? (
+            <EmptyState icon={Inbox} title="Nothing waiting" description="When an organisation submits a project, it appears here within a few seconds." />
+          ) : (
+            <ul className="space-y-3">
+              {queue.map((item) => <PendingProject key={item.project.id} item={item} />)}
+            </ul>
+          )}
         </div>
-      )}
+      </Card>
 
-      {/* Moderation Queue */}
-      <section aria-labelledby="project-queue-heading" className="rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-card sm:p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-line pb-4">
-          <div>
-            <h3 id="project-queue-heading" className="text-sm font-bold text-ink-900">
-              Awaiting review
-            </h3>
-            <p className="text-xs text-ink-500">
-              Approve to publish, ask for changes, or reject. Your reason is shared with the organisation.
-            </p>
-          </div>
-          <span className="shrink-0 whitespace-nowrap rounded-full bg-brand-50 text-brand-600 border border-brand-600/30 px-2.5 py-0.5 text-xs font-bold">
-            {pendingProjects.length} waiting
-          </span>
-        </div>
-
-        {loading ? (
-          <p className="py-8 text-center text-xs text-ink-500">Loading…</p>
-        ) : pendingProjects.length === 0 ? (
-          <p className="py-8 text-center text-xs text-ink-500">
-            Nothing waiting. Submitted projects appear here.
-          </p>
-        ) : (
-          <div className="space-y-6">
-            {pendingProjects.map((item) => {
-              const snapshot = item.terms ? termsSnapshot(item.terms) : null;
-              return (
-                <div key={item.project.id} className="rounded-xl border border-line bg-canvas p-5 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                    <div>
-                      {item.organization_name && (
-                        <div className="text-[11px] font-semibold text-brand-600 mb-0.5">
-                          {item.organization_name}
-                        </div>
-                      )}
-                      <h4 className="font-semibold text-ink-900 text-base">{item.project.title}</h4>
-                      <p className="text-xs text-ink-500 mt-1">{item.project.description}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="rounded bg-brand-50 text-brand-600 border border-brand-600/30 text-[10px] font-mono px-2 py-0.5">
-                        {item.project.capacity} place{item.project.capacity === 1 ? "" : "s"}
-                      </span>
-                      <span className="rounded bg-canvas text-ink-500 text-[10px] font-mono px-2 py-0.5">
-                        {item.terms ? `Terms v${item.terms.version_no}` : "No terms"}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Terms Snapshot Inspection Details */}
-                  {snapshot ? (
-                    <details className="rounded-lg border border-line bg-surface p-3 text-xs text-ink-700">
-                      <summary className="cursor-pointer font-semibold text-brand-600 hover:text-brand-600">
-                        Read the full brief and terms ({snapshot.scope?.milestones?.length ?? 0} milestone{(snapshot.scope?.milestones?.length ?? 0) === 1 ? "" : "s"})
-                      </summary>
-                      <div className="mt-3 space-y-3 pt-3 border-t border-line text-xs">
-                        <div>
-                          <strong className="text-ink-900">In scope:</strong> {snapshot.scope?.scope_in}
-                        </div>
-                        <div>
-                          <strong className="text-ink-900">Out of scope:</strong> {snapshot.scope?.scope_out}
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-canvas p-2.5 rounded">
-                          <div>
-                            <strong className="text-ink-900">Pay:</strong>{" "}
-                            {snapshot.terms?.currency} {snapshot.terms?.fee_amount} ({snapshot.terms?.payment_terms})
-                          </div>
-                          <div>
-                            <strong className="text-ink-900">Timeline:</strong> {snapshot.scope?.start_on} to {snapshot.scope?.due_on}
-                          </div>
-                          <div>
-                            <strong className="text-ink-900">Ownership:</strong> {snapshot.terms?.ip_ownership_terms}
-                          </div>
-                          <div>
-                            <strong className="text-ink-900">Confidentiality:</strong> {snapshot.terms?.confidentiality_terms}
-                          </div>
-                        </div>
-
-                        {snapshot.scope?.milestones && snapshot.scope.milestones.length > 0 && (
-                          <div className="space-y-2">
-                            <strong className="text-ink-900">Milestones:</strong>
-                            {(snapshot.scope.milestones as Array<{ title: string; due_on: string; acceptance_criteria?: string[] }>).map((m, idx: number) => (
-                              <div key={idx} className="rounded bg-canvas p-2 text-[11px] border border-line">
-                                <div className="font-semibold text-ink-900">
-                                  {idx + 1}. {m.title} (Due: {m.due_on})
-                                </div>
-                                <ul className="mt-1 list-disc list-inside text-ink-500 space-y-0.5">
-                                  {m.acceptance_criteria?.map((crit: string, cIdx: number) => (
-                                    <li key={cIdx}>{crit}</li>
-                                  ))}
-                                </ul>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </details>
-                  ) : (
-                    <div className="rounded-lg border border-line bg-surface p-3 text-xs text-ink-500 italic">
-                      No terms were attached to this submission. Ask the organisation to add them.
-                    </div>
-                  )}
-
-                  {/* Decision rationale */}
-                  <div className="space-y-1.5 pt-2 border-t border-line">
-                    <label htmlFor={`project-rationale-${item.project.id}`} className="block text-[11px] font-medium text-ink-700">
-                      Reason for your decision
-                    </label>
-                    <textarea
-                      id={`project-rationale-${item.project.id}`}
-                      rows={2}
-                      value={decisionReasons[item.project.id] ?? ""}
-                      onChange={(e) =>
-                        setDecisionReasons((prev) => ({ ...prev, [item.project.id]: e.target.value }))
-                      }
-                      placeholder="What you checked, or what needs to change (shared with the organisation)"
-                      className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink-900 placeholder-ink-400 focus:border-brand-600 focus:outline-none"
-                    />
-                    {(decisionReasons[item.project.id]?.trim().length ?? 0) < 10 && <p className="text-[11px] text-ink-500">At least 10 characters to enable the buttons.</p>}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 pt-2">
-                    <button
-                      type="button"
-                      disabled={actionBusy || (decisionReasons[item.project.id]?.trim().length ?? 0) < 10}
-                      onClick={() => handleDecision(item, "approve")}
-                      className="rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-white transition"
-                    >
-                      Approve and publish
-                    </button>
-                    <button
-                      type="button"
-                      disabled={actionBusy || (decisionReasons[item.project.id]?.trim().length ?? 0) < 10}
-                      onClick={() => handleDecision(item, "request_changes")}
-                      className="rounded-lg border border-warning/30 bg-warning-bg text-warning-text hover:bg-warning-bg disabled:opacity-50 px-3 py-1.5 text-xs font-semibold transition"
-                    >
-                      Request changes
-                    </button>
-                    <button
-                      type="button"
-                      disabled={actionBusy || (decisionReasons[item.project.id]?.trim().length ?? 0) < 10}
-                      onClick={() => handleDecision(item, "reject")}
-                      className="rounded-lg border border-danger/25 bg-danger-bg text-danger-text hover:bg-danger-bg disabled:opacity-50 px-3 py-1.5 text-xs font-semibold transition"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Complete Projects Registry */}
-      <section aria-labelledby="all-projects-title" className="rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-card sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-4">
-          <div>
-            <h3 id="all-projects-title" className="text-sm font-bold text-ink-900">
-              All projects
-            </h3>
-            <p className="text-xs text-ink-500">Search and filter every project on the platform.</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              placeholder="Search by title..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs text-ink-900 placeholder-ink-400 focus:border-brand-600/30 focus:outline-none"
-            />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs text-ink-900 focus:border-brand-600/30 focus:outline-none"
-            >
-              <option value="all">All statuses</option>
-              <option value="open">Open</option>
-              <option value="in_progress">In progress</option>
-              <option value="completed">Completed</option>
-              <option value="pending_review">Awaiting review</option>
-              <option value="changes_requested">Changes requested</option>
-              <option value="rejected">Rejected</option>
-              <option value="draft">Draft</option>
-            </select>
-          </div>
-        </div>
-
+      <Card>
+        <CardHeader
+          title={<span id="all-projects-title">All projects</span>}
+          description="Search and filter every project on the platform."
+          action={
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <input type="search" aria-label="Search projects by title" placeholder="Search by title" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9 w-40 rounded-lg border border-line bg-canvas px-3 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:outline-none sm:w-52" />
+              <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
+                className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm text-ink-900 focus:border-brand-600 focus:outline-none">
+                <option value="all">All statuses</option>
+                <option value="pending_review">Awaiting review</option>
+                <option value="changes_requested">Changes requested</option>
+                <option value="open">Open</option>
+                <option value="in_progress">In progress</option>
+                <option value="completed">Completed</option>
+                <option value="rejected">Rejected</option>
+                <option value="draft">Draft</option>
+              </select>
+            </div>
+          }
+        />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-xs">
-            <thead className="border-b border-line text-ink-500">
-              <tr>
-                <th className="py-2.5 px-3">Title</th>
-                <th className="py-2.5 px-3">Organisation</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3">Capacity</th>
-                <th className="py-2.5 px-3">Terms</th>
-                <th className="py-2.5 px-3">Created</th>
-              </tr>
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="border-b border-line text-xs text-ink-500">
+              <tr><th className="px-4 py-2.5 font-medium">Title</th><th className="px-4 py-2.5 font-medium">Organisation</th><th className="px-4 py-2.5 font-medium">Status</th><th className="px-4 py-2.5 font-medium">Places</th><th className="px-4 py-2.5 font-medium">Created</th></tr>
             </thead>
             <tbody className="divide-y divide-line text-ink-700">
-              {filteredProjects.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-ink-500">
-                    No projects match this search.
-                  </td>
+              {all.isPending ? (
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-ink-500">Loading…</td></tr>
+              ) : filteredProjects.length === 0 ? (
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-ink-500">No projects match this search.</td></tr>
+              ) : filteredProjects.map((item) => (
+                <tr key={item.project.id} className="hover:bg-canvas">
+                  <td className="px-4 py-2.5 font-medium text-ink-900">{item.project.title}</td>
+                  <td className="px-4 py-2.5">{item.organization_name || "—"}</td>
+                  <td className="px-4 py-2.5"><StatusBadge status={item.project.status} /></td>
+                  <td className="px-4 py-2.5">{item.project.capacity}</td>
+                  <td className="px-4 py-2.5 text-ink-500">{fmtDate(item.project.created_at)}</td>
                 </tr>
-              ) : (
-                filteredProjects.map((item) => (
-                  <tr key={item.project.id} className="hover:bg-canvas">
-                    <td className="py-2.5 px-3 font-medium text-ink-900">{item.project.title}</td>
-                    <td className="py-2.5 px-3 font-medium text-brand-600">
-                      {item.organization_name || "—"}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <StatusBadge status={item.project.status} />
-                    </td>
-                    <td className="py-2.5 px-3">{item.project.capacity}</td>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-ink-500">
-                      v{item.project.published_terms_version ?? item.project.submitted_terms_version ?? (item.terms?.version_no ?? "-")}
-                    </td>
-                    <td className="py-2.5 px-3 text-ink-500">
-                      {new Date(item.project.created_at).toLocaleDateString()}
-                    </td>
-                  </tr>
-                ))
-              )}
+              ))}
             </tbody>
           </table>
         </div>
-      </section>
+      </Card>
     </div>
+  );
+}
+
+function PendingProject({ item }: { item: AdminProjectReviewItem }) {
+  const [open, setOpen] = useState(false);
+  const snapshot = item.terms ? termsSnapshot(item.terms) : null;
+  const history = item.moderation_history ?? [];
+  const resubmitted = history[0]?.decision === "request_changes";
+  return (
+    <li data-testid="pending-project" data-project-id={item.project.id} className="rounded-xl border border-line bg-surface">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+        className="flex w-full items-start gap-3 rounded-xl p-4 text-left hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand-600">
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2 text-xs font-medium text-brand-600">
+            <Building2 className="size-3.5" aria-hidden />{item.organization?.display_name ?? item.organization_name ?? "Organisation"}
+            {resubmitted && <Pill tone="gold">Resubmitted</Pill>}
+          </span>
+          <span className="mt-1 block text-base font-semibold text-ink-900">{item.project.title}</span>
+          <span className="mt-0.5 block text-sm text-ink-500">
+            {item.project.capacity} place{item.project.capacity === 1 ? "" : "s"} · {snapshot ? `${snapshot.terms.currency} ${snapshot.terms.fee_amount}` : "No terms attached"} · Terms v{item.terms?.version_no ?? "–"}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-brand-600">{open ? "Hide" : "Review"}<ChevronDown className={cn("size-4 transition", open && "rotate-180")} aria-hidden /></span>
+      </button>
+      {open && <ProjectReview item={item} history={history} />}
+    </li>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="space-y-2"><h5 className="text-xs font-semibold uppercase tracking-wide text-ink-500">{title}</h5>{children}</section>;
+}
+
+function Facts({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[minmax(0,11rem)_1fr]">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="font-medium text-ink-700">{label}</dt>
+          <dd className="whitespace-pre-line text-ink-900">{value || <span className="text-ink-400">Not provided</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ProjectReview({ item, history }: { item: AdminProjectReviewItem; history: ModerationSummary[] }) {
+  const snapshot = item.terms ? termsSnapshot(item.terms) : null;
+  // The terms snapshot is the exact, hashed version the organisation submitted; fall back to the live scope.
+  const scope = (snapshot?.scope ?? item.project.scope) as Scope;
+  const terms = snapshot?.terms;
+  const weeks = computeDurationWeeks(scope.start_on ?? "", scope.due_on ?? "");
+  const totalHours = scope.estimated_minutes ? Math.round(scope.estimated_minutes / 60) : null;
+  const perWeek = totalHours ? Math.max(1, Math.round(totalHours / Math.max(1, weeks))) : null;
+  const org = item.organization;
+
+  return (
+    <div className="space-y-6 border-t border-line p-4 sm:p-5">
+      {history.length > 0 && (
+        <div className="rounded-lg border border-gold-500/30 bg-gold-50 p-3 text-sm">
+          <p className="font-medium text-ink-900">Earlier decisions on this project</p>
+          <ul className="mt-1 space-y-1 text-ink-700">
+            {history.map((h, i) => <li key={i}><strong>{DECISION_LABEL[h.decision] ?? h.decision}</strong> · {fmtDate(h.decided_at)}: “{h.explanation}”</li>)}
+          </ul>
+        </div>
+      )}
+
+      <Section title="The brief">
+        <p className="whitespace-pre-line text-sm text-ink-900">{snapshot?.description ?? item.project.description}</p>
+        <Facts rows={[["Who benefits", scope.intended_users], ["What success looks like", scope.success_outcome]]} />
+      </Section>
+
+      <Section title="Scope">
+        <Facts rows={[["Deliverables (in scope)", scope.scope_in], ["Out of scope", scope.scope_out], ["Evidence required", scope.required_evidence]]} />
+      </Section>
+
+      <Section title={`Milestones and acceptance criteria (${scope.milestones?.length ?? 0})`}>
+        <ol className="space-y-2">
+          {(scope.milestones ?? []).map((m, idx) => (
+            <li key={idx} className="rounded-lg border border-line bg-canvas p-3 text-sm">
+              <p className="font-medium text-ink-900">{idx + 1}. {m.title} <span className="font-normal text-ink-500">· due {fmtDate(m.due_on)}</span></p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-700">{m.acceptance_criteria?.map((c, i) => <li key={i}>{c}</li>)}</ul>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      <Section title="People and skills">
+        <Facts rows={[
+          ["Skills", scope.skills?.length ? <span className="flex flex-wrap gap-1.5">{scope.skills.map((s) => <Pill key={s}>{s}</Pill>)}</span> : null],
+          ["Difficulty", scope.difficulty],
+          ["Eligibility and support", scope.eligibility],
+          ["Places", `${item.project.capacity}`],
+        ]} />
+      </Section>
+
+      <Section title="Duration">
+        <Facts rows={[
+          ["Dates", <span key="d" className="inline-flex items-center gap-1.5"><CalendarDays className="size-4 text-ink-400" aria-hidden />{fmtDate(scope.start_on)} → {fmtDate(scope.due_on)} ({weeks} week{weeks === 1 ? "" : "s"})</span>],
+          ["Effort", totalHours ? `About ${perWeek} hour${perWeek === 1 ? "" : "s"} a week (${totalHours} hours in total)` : null],
+        ]} />
+      </Section>
+
+      <Section title={`Compensation and terms (version ${item.terms?.version_no ?? "–"})`}>
+        {terms ? (
+          <Facts rows={[
+            ["Pay", `${terms.currency} ${terms.fee_amount} · fixed fee, paid by the organisation`],
+            ["Payment terms", terms.payment_terms],
+            ["Intellectual property", terms.ip_ownership_terms],
+            ["Confidentiality", terms.confidentiality_terms],
+            ["Mentor support plan", terms.mentor_plan],
+            ["Submitted", fmtDate(item.terms?.created_at)],
+          ]} />
+        ) : <p className="text-sm text-danger-text">No terms were attached to this submission. Request changes and ask the organisation to add them.</p>}
+        <p className="text-xs text-ink-500">ExperienceBridge doesn&rsquo;t hold or transfer money. Students accept this exact version before they start.</p>
+      </Section>
+
+      <Section title="Organisation">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border border-line p-3 text-sm">
+            <p className="flex items-center gap-2 font-medium text-ink-900"><Building2 className="size-4 text-ink-400" aria-hidden />{org?.display_name ?? item.organization_name}</p>
+            {org && <p className="mt-1 flex items-center gap-2"><StatusBadge status={org.verification_status} /><span className="text-xs text-ink-500">Joined {fmtDate(org.created_at)}</span></p>}
+            <p className="mt-2 whitespace-pre-line text-ink-700">{org?.description}</p>
+          </div>
+          <div className="space-y-2 rounded-lg border border-line p-3 text-sm">
+            <Person label="Organisation reviewer" person={item.org_reviewer} />
+            <Person label="Project manager" person={item.project_manager} />
+          </div>
+        </div>
+      </Section>
+
+      <DecisionPanel item={item} />
+    </div>
+  );
+}
+
+function Person({ label, person }: { label: string; person?: AdminProjectReviewItem["org_reviewer"] }) {
+  return (
+    <div>
+      <p className="text-xs text-ink-500">{label}</p>
+      <p className="flex items-center gap-2 font-medium text-ink-900"><UserRound className="size-4 text-ink-400" aria-hidden />{person?.display_name ?? "Not set"}</p>
+      {person?.email && <p className="pl-6 text-ink-500">{person.email}</p>}
+    </div>
+  );
+}
+
+function DecisionPanel({ item }: { item: AdminProjectReviewItem }) {
+  const { getApi } = usePortalApi();
+  const queryClient = useQueryClient();
+  const refreshFlow = useRefreshProjectFlow();
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState<Decision | null>(null);
+  const [error, setError] = useState("");
+  const trimmed = reason.trim();
+  const reasonOk = trimmed.length >= MIN_REASON;
+
+  async function decide(decision: Decision) {
+    if (decision !== "approve" && !reasonOk) { setError(`Write a reason of at least ${MIN_REASON} characters. The organisation sees it.`); return; }
+    if (decision === "approve" && trimmed && !reasonOk) { setError(`Make the note at least ${MIN_REASON} characters, or leave it empty.`); return; }
+    setBusy(decision); setError("");
+    try {
+      const api = await getApi();
+      const res = await api.decideProject(item.project.id, item.project.row_version, decision,
+        decision === "approve" && !trimmed ? DEFAULT_APPROVAL_NOTE : trimmed, item.terms?.id, item.terms?.content_hash);
+      if (res.error) { setError(res.error); toast.error(res.error); return; }
+      // Leave the queue at once; the refetch below confirms it.
+      queryClient.setQueryData<AdminProjectReviewItem[]>(queryKeys.adminPendingProjects, (items) => items?.filter((i) => i.project.id !== item.project.id));
+      toast.success(decision === "approve" ? `Approved. “${item.project.title}” is now open to students.`
+        : decision === "request_changes" ? `Changes requested. The organisation can edit and resubmit “${item.project.title}”.`
+        : `Rejected. “${item.project.title}” won't be shown to students.`);
+      void refreshFlow();
+    } catch {
+      setError("That decision didn't save. Check your connection and try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section aria-label="Your decision" className="space-y-3 rounded-xl border border-line bg-canvas p-4">
+      <Field label="Reason for your decision" hint={`Required to request changes or reject (at least ${MIN_REASON} characters). Optional when approving. The organisation sees it.`} error={error || undefined}>
+        {(props) => <Textarea {...props} rows={3} value={reason} onChange={(e) => { setReason(e.target.value); setError(""); }}
+          placeholder="What you checked, or exactly what needs to change" />}
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => void decide("approve")} loading={busy === "approve"} disabled={!!busy}><ShieldCheck aria-hidden />Approve and publish</Button>
+        <Button variant="secondary" onClick={() => void decide("request_changes")} loading={busy === "request_changes"} disabled={!!busy || !reasonOk}>Request changes</Button>
+        <ConfirmDialog
+          danger
+          title={`Reject “${item.project.title}”?`}
+          consequence="The project won't be published and the organisation can't resubmit it. They'll see your reason. To let them fix it instead, use Request changes."
+          confirmLabel="Reject project"
+          onConfirm={() => decide("reject")}
+          trigger={(openDialog) => <Button variant="ghost" className="text-danger-text" onClick={() => reasonOk ? openDialog() : setError(`Write a reason of at least ${MIN_REASON} characters before rejecting.`)} disabled={!!busy || !reasonOk}>Reject</Button>}
+        />
+      </div>
+    </section>
   );
 }

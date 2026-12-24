@@ -1,6 +1,6 @@
 import type { DemoProject, ProjectStatus } from "../types/portal";
 
-export const projectStatuses: readonly ProjectStatus[] = ["Draft", "In review", "Published", "Recruiting", "Active", "Completed", "Closed"];
+export const projectStatuses: readonly ProjectStatus[] = ["Draft", "Needs revision", "In review", "Published", "Recruiting", "Active", "Completed", "Closed"];
 export function selectProjects(projects: readonly DemoProject[], query: string, status: string, sort: string) {
   const search = query.trim().toLowerCase();
   return projects.filter((project) => (status === "All" || project.status === status) && `${project.title} ${project.problem} ${project.skills}`.toLowerCase().includes(search))
