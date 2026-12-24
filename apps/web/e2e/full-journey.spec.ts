@@ -12,7 +12,8 @@ import { randomUUID } from "node:crypto";
  * Synthetic test accounts only (example.com), created on the development database.
  */
 
-const PASSWORD = "E2E-Password-2026!";
+// A fresh password each run, so no reusable credential lives in the repository.
+const PASSWORD = `E2e-${randomUUID()}`;
 const stamp = Date.now().toString(36);
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? "";
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? "";
