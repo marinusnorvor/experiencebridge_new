@@ -18,7 +18,7 @@ from app.core.access import (
     require_member,
     serialize,
 )
-from app.core.commands import audit, execute, fail, not_available, precondition
+from app.core.commands import audit, execute, fail, precondition
 from app.organizations.models import Organization, OrganizationMembership
 from app.projects.models import ModerationDecision
 from app.projects.schemas import DecisionInput, Empty, OrganizationCreate, OrganizationPage, OrganizationRead, OrganizationUpdate
@@ -58,7 +58,22 @@ def get_organization(org_id: UUID, response: Response, db: DB, user: Actor):
 
 @router.patch("/organizations/{org_id}", response_model=OrganizationRead)
 def update_organization(org_id: UUID, body: OrganizationUpdate, request: Request, response: Response, db: DB, user: Actor):
-    not_available()
+    def action():
+        org = read_record(db, Organization, org_id, True)
+        precondition(request, org)
+        previous_name = org.display_name
+        renamed = body.display_name != previous_name
+        # Verification attests to who the organisation is, so a new name has to be checked again.
+        reverify = renamed and org.verification_status == "verified"
+        org.display_name, org.description = body.display_name, body.description
+        if reverify:
+            org.verification_status = "submitted"
+        org.row_version += 1
+        audit(db, user, request, "organization.updated", org, reverification_required=reverify,
+              **({"previous_name": previous_name, "new_name": body.display_name} if renamed else {}))
+        return serialize(org)
+    return command_response(response, execute(db, user, request, body.model_dump(mode="json"),
+        lambda: require_member(db, org_id, user, ["owner"]), action))
 
 
 @router.post("/organizations/{org_id}/submit-verification", response_model=OrganizationRead)

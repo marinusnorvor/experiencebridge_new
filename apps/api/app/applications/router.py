@@ -130,7 +130,13 @@ def submit_application(
     user: Actor,
 ):
     def action():
-        project = read_record(db, Project, project_id)
+        # Locked so an application can't slip in while the project is being closed or cancelled.
+        project = read_record(db, Project, project_id, lock=True)
+        # Checked before the version so the student is told why, not just to refresh.
+        if project.status == "closed_to_applications":
+            fail("INVALID_STATE", "This project is closed to new applications.")
+        if project.status == "cancelled":
+            fail("INVALID_STATE", "This project was cancelled and isn't taking applications.")
         precondition(request, project)
         if project.status != "open":
             fail("INVALID_STATE", "Applications can only be submitted to open projects.")
@@ -527,6 +533,8 @@ def accept_offer(
             fail("VALIDATION_ERROR", "Consent statement version mismatch.", 422)
 
         project = read_record(db, Project, offer.project_id, lock=True)
+        if project.status not in {"open", "closed_to_applications"}:
+            fail("INVALID_STATE", "This project is no longer taking on students.")
         active_parts, _ = check_capacity(db, project)
         if active_parts >= project.capacity:
             fail("CAPACITY_EXCEEDED", "Project capacity exceeded.")
