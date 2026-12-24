@@ -1,8 +1,8 @@
-"""Experience Passport domain package; no evidence projection is implemented (D4)."""
+"""Experience Passport domain metadata. Routes live in router.py."""
 
 from __future__ import annotations
 
-from app.core.domains import DomainModuleSpec, create_domain_router
+from app.core.domains import DomainModuleSpec
 
 MODULE_SPEC = DomainModuleSpec(
     key="passports",
@@ -26,6 +26,4 @@ MODULE_SPEC = DomainModuleSpec(
     ),
 )
 
-router = create_domain_router(MODULE_SPEC)
-
-__all__ = ["MODULE_SPEC", "router"]
+__all__ = ["MODULE_SPEC"]

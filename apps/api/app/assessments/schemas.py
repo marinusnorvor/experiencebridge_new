@@ -97,6 +97,13 @@ class MentorReviewCreate(Input):
     manager_summary: Annotated[str | None, Field(default=None, min_length=10, max_length=2000)] = None
 
 
+CorrectionReason = Annotated[str, Field(min_length=10, max_length=2000)]
+
+
+class MentorReviewCorrection(MentorReviewCreate):
+    correction_reason: CorrectionReason
+
+
 class MentorReviewView(RecordRead):
     submission_id: UUID
     assignment_id: UUID
@@ -106,6 +113,9 @@ class MentorReviewView(RecordRead):
     participant_feedback: str | None = None
     manager_summary: str | None = None
     supersedes_review_id: UUID | None = None
+    correction_reason: str | None = None
+    # False once a correction has replaced this review.
+    is_current: bool = True
     data_origin: Literal["synthetic"]
 
 
@@ -127,6 +137,10 @@ class OrganizationReviewCreate(Input):
     explanation: Annotated[str, Field(min_length=10, max_length=5000)]
 
 
+class OrganizationReviewCorrection(OrganizationReviewCreate):
+    correction_reason: CorrectionReason
+
+
 class OrganizationReviewRead(RecordRead):
     submission_id: UUID
     project_id: UUID
@@ -135,6 +149,9 @@ class OrganizationReviewRead(RecordRead):
     criteria_results: list[OrganizationCriterionResult]
     explanation: str
     supersedes_review_id: UUID | None = None
+    correction_reason: str | None = None
+    # False once a correction has replaced this review.
+    is_current: bool = True
     data_origin: Literal["synthetic"]
 
 

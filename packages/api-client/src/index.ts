@@ -67,6 +67,26 @@ export type OrganizationReviewCreate = components["schemas"]["OrganizationReview
 export type OrganizationReviewPage = components["schemas"]["OrganizationReviewPage"];
 export type OrganizationCriterionResult = components["schemas"]["OrganizationCriterionResult"];
 
+// Account and organisation changes
+export type AccountUpdate = components["schemas"]["AccountUpdate"];
+export type OrganizationUpdate = components["schemas"]["OrganizationUpdate"];
+
+// Review corrections
+export type MentorReviewCorrection = components["schemas"]["MentorReviewCorrection"];
+export type OrganizationReviewCorrection = components["schemas"]["OrganizationReviewCorrection"];
+
+// Experience Passport
+export type PassportRead = components["schemas"]["PassportRead"];
+export type PassportEntry = components["schemas"]["PassportEntry"];
+export type PassportDeliverable = components["schemas"]["PassportDeliverable"];
+
+// Safety reports
+export type ReportCreate = components["schemas"]["ReportCreate"];
+export type ReportSummary = components["schemas"]["ReportSummary"];
+export type ReportCase = components["schemas"]["ReportCase"];
+export type ReportActionCreate = components["schemas"]["ReportActionCreate"];
+export type ReportStatus = ReportSummary["status"];
+
 // Shared reason / validation schemas
 export type RequiredReason = components["schemas"]["RequiredReason"];
 export type OptionalReason = components["schemas"]["OptionalReason"];

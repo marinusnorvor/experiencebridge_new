@@ -18,14 +18,15 @@ import app.applications.models  # noqa: F401
 import app.mentorship.models  # noqa: F401
 import app.assessments.models  # noqa: F401
 import app.core.commands  # noqa: F401
+import app.safety.models  # noqa: F401
 from app.database.base import Base
 
 
 def test_full_migration_chain_matches_models_and_compiles_for_postgres():
     scripts = ScriptDirectory(str(Path(__file__).resolve().parents[2] / "alembic"))
-    assert scripts.get_heads() == ["20261105_0006"]
+    assert scripts.get_heads() == ["20261224_0007"]
     revisions = list(reversed(list(scripts.walk_revisions())))
-    assert len(revisions) == 6
+    assert len(revisions) == 7
     engine = create_engine("sqlite://")
     try:
         with engine.begin() as connection:

@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, ForeignKey, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -13,7 +13,7 @@ class Project(Record, Base):
     __tablename__ = "projects"
     __table_args__ = (
         CheckConstraint("capacity > 0 AND capacity <= 100", name="capacity"),
-        CheckConstraint("status IN ('draft','pending_review','changes_requested','rejected','open','in_progress','completed','cancelled')", name="status"),
+        CheckConstraint("status IN ('draft','pending_review','changes_requested','rejected','open','closed_to_applications','in_progress','completed','cancelled')", name="status"),
     )
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id"), index=True)
     project_manager_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
@@ -26,6 +26,9 @@ class Project(Record, Base):
     # Version numbers avoid a cyclic project/terms FK; terms rows have a project FK + UQ.
     submitted_terms_version: Mapped[int | None]
     published_terms_version: Mapped[int | None]
+    # An administrator can pause a project during a safety case without losing its status.
+    on_hold: Mapped[bool] = mapped_column(default=False, server_default=false())
+    cancellation_reason: Mapped[str | None] = mapped_column(Text)
     data_origin: Mapped[str] = mapped_column(String(20), default="synthetic")
 
 

@@ -13,6 +13,9 @@ FastAPI, SQLAlchemy 2 and Alembic on Postgres. Setup steps are in the [main READ
 | `app/applications` | Applications, offers and participation |
 | `app/mentorship` | Mentor profiles, eligibility and assignments |
 | `app/assessments` | Submissions, mentor reviews and organisation decisions |
+| `app/passports` | The Experience Passport, built from recorded facts |
+| `app/safety` | Safety reports and the actions administrators take |
+| `app/administration` | Read-only oversight pages for administrators |
 | `alembic/versions` | Schema changes, oldest first |
 
 ## Rules every write follows
@@ -36,10 +39,11 @@ Production migrations are blocked unless `ALLOW_PRODUCTION_MIGRATIONS=true` is s
 
 ## Change an endpoint
 
-Regenerate the web app's types while the API is running, and commit the result:
+Regenerate the web app's types and commit the result:
 
 ```powershell
-npm run api:generate --workspace=web
+.\apps\api\.venv\Scripts\python.exe apps/api/export_openapi.py
+npx openapi-typescript packages/api-client/openapi.json -o packages/api-client/src/generated/schema.d.ts
 ```
 
 ## Settings

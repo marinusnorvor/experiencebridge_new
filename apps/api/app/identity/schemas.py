@@ -155,6 +155,12 @@ class UserRoleGrantRead(BaseModel):
     reason: str | None = None
 
 
+class AccountUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    display_name: str = Field(min_length=2, max_length=160)
+
+
 class UserSelf(BaseModel):
     """Response model for GET /api/v1/me (API-ID-01 / Contract C-01)."""
 

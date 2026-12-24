@@ -1,6 +1,6 @@
 /** Submitted work and the separate mentor and organisation reviews. */
-import type { ArtifactRead, MentorReviewView, OrganizationReviewRead, SubmissionPatch, SubmissionRead } from "@experiencebridge/api-client";
-import { apiError, headers, type ApiClient, type ApiResult } from "../request";
+import type { ArtifactRead, MentorReviewCorrection, MentorReviewView, OrganizationReviewCorrection, OrganizationReviewRead, SubmissionPatch, SubmissionRead } from "@experiencebridge/api-client";
+import { apiError, headers, send, type ApiClient, type ApiResult } from "../request";
 
 export const assessmentsApi = (client: ApiClient) => ({
   async getSubmission(submissionId: string): Promise<ApiResult<SubmissionRead>> {
@@ -127,4 +127,8 @@ export const assessmentsApi = (client: ApiClient) => ({
       return { data: null, error: e instanceof Error ? e.message : "Network error", status: 0 };
     }
   },
+  correctMentorReview: (reviewId: string, body: MentorReviewCorrection, rowVersion: number) =>
+    send(client.POST("/api/v1/mentor-reviews/{review_id}/corrections", { body, headers: headers(rowVersion), params: { path: { review_id: reviewId } } }), "Your correction didn't save. Try again."),
+  correctOrganizationReview: (reviewId: string, body: OrganizationReviewCorrection, rowVersion: number) =>
+    send(client.POST("/api/v1/organization-reviews/{review_id}/corrections", { body, headers: headers(rowVersion), params: { path: { review_id: reviewId } } }), "Your correction didn't save. Try again."),
 });

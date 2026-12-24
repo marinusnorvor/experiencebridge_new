@@ -1,6 +1,6 @@
 /** Organisation accounts. */
-import type { OrganizationCreate, OrganizationRead } from "@experiencebridge/api-client";
-import { apiError, headers, type ApiClient, type ApiResult } from "../request";
+import type { OrganizationCreate, OrganizationRead, OrganizationUpdate } from "@experiencebridge/api-client";
+import { apiError, headers, send, type ApiClient, type ApiResult } from "../request";
 
 export const organizationsApi = (client: ApiClient) => ({
   async getMyOrganizations(): Promise<ApiResult<OrganizationRead[]>> {
@@ -44,4 +44,6 @@ export const organizationsApi = (client: ApiClient) => ({
       return { data: null, error: e instanceof Error ? e.message : "Network error", status: 0 };
     }
   },
+  updateOrganization: (orgId: string, body: OrganizationUpdate, rowVersion: number) =>
+    send(client.PATCH("/api/v1/organizations/{org_id}", { body, headers: headers(rowVersion), params: { path: { org_id: orgId } } }), "Your changes didn't save. Try again."),
 });

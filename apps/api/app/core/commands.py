@@ -40,6 +40,11 @@ def fail(code: str, message: str, status: int = 409):
     raise AppError(status_code=status, code=code, message=message)
 
 
+def not_available():
+    """Placeholder for an agreed route that isn't built yet."""
+    fail("NOT_AVAILABLE", "This feature isn't available yet.", 501)
+
+
 def ensure_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)

@@ -18,10 +18,10 @@ from app.core.access import (
     require_member,
     serialize,
 )
-from app.core.commands import audit, execute, fail, precondition
+from app.core.commands import audit, execute, fail, not_available, precondition
 from app.organizations.models import Organization, OrganizationMembership
 from app.projects.models import ModerationDecision
-from app.projects.schemas import DecisionInput, Empty, OrganizationCreate, OrganizationPage, OrganizationRead
+from app.projects.schemas import DecisionInput, Empty, OrganizationCreate, OrganizationPage, OrganizationRead, OrganizationUpdate
 
 router = APIRouter(tags=["Supervisor workflow"], dependencies=[Depends(demonstration_environment)])
 
@@ -54,6 +54,11 @@ def get_organization(org_id: UUID, response: Response, db: DB, user: Actor):
     org = read_record(db, Organization, org_id)
     headers(response, org)
     return serialize(org)
+
+
+@router.patch("/organizations/{org_id}", response_model=OrganizationRead)
+def update_organization(org_id: UUID, body: OrganizationUpdate, request: Request, response: Response, db: DB, user: Actor):
+    not_available()
 
 
 @router.post("/organizations/{org_id}/submit-verification", response_model=OrganizationRead)
