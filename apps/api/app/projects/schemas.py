@@ -19,6 +19,11 @@ class OrganizationCreate(Input):
     description: Text
 
 
+class OrganizationUpdate(Input):
+    display_name: str = Field(min_length=2, max_length=160)
+    description: Text
+
+
 class MilestoneInput(Input):
     title: str = Field(min_length=2, max_length=180)
     acceptance_criteria: list[Annotated[str, Field(min_length=5, max_length=1000)]] = Field(min_length=1, max_length=20)
@@ -133,6 +138,8 @@ class ProjectRead(RecordRead):
     project_manager_user_id: UUID | None = None
     org_reviewer_user_id: UUID | None = None
     latest_moderation: ModerationSummary | None = None
+    on_hold: bool = False
+    cancellation_reason: str | None = None
 
 
 class TermsRead(RecordRead):

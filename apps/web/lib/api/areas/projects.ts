@@ -1,6 +1,6 @@
 /** Projects and their terms. */
 import type { ProjectCreate, ProjectRead, TermsCreate, TermsRead } from "@experiencebridge/api-client";
-import { apiError, headers, type ApiClient, type ApiResult } from "../request";
+import { apiError, headers, send, type ApiClient, type ApiResult } from "../request";
 
 export const projectsApi = (client: ApiClient) => ({
   async getPublishedProjects(): Promise<ApiResult<ProjectRead[]>> {
@@ -143,4 +143,8 @@ export const projectsApi = (client: ApiClient) => ({
       return { data: null, error: e instanceof Error ? e.message : "Network error", status: 0 };
     }
   },
+  closeApplications: (projectId: string, rowVersion: number) =>
+    send(client.POST("/api/v1/projects/{project_id}/close-applications", { body: {}, headers: headers(rowVersion), params: { path: { project_id: projectId } } }), "Applications didn't close. Try again."),
+  cancelProject: (projectId: string, explanation: string, rowVersion: number) =>
+    send(client.POST("/api/v1/projects/{project_id}/cancel", { body: { explanation }, headers: headers(rowVersion), params: { path: { project_id: projectId } } }), "The project wasn't cancelled. Try again."),
 });

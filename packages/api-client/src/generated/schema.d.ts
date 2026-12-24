@@ -180,102 +180,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get authenticated user profile and effective contexts
-         * @description Verify the caller's session and resolve the internal ExperienceBridge user record in PostgreSQL, and return the user's profile, active role grants, and effective portal contexts (API-ID-01).
-         */
-        get: operations["get_current_user_profile_api_v1_me_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/me/student-profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get authenticated student profile
-         * @description Return the authenticated student's editable profile fields together with account identity attributes.
-         */
-        get: operations["get_my_student_profile_api_v1_me_student_profile_get"];
-        /**
-         * Update authenticated student profile
-         * @description Persist editable student profile fields (display_name, headline, bio, academic details, availability, links, self-reported skills, and top projects) while keeping email and identity subject governed by the account.
-         */
-        put: operations["put_my_student_profile_api_v1_me_student_profile_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List all users with roles and status (platform_admin required) */
-        get: operations["admin_list_users_api_v1_admin_users_get"];
-        put?: never;
-        /** Create a new user account with credentials and role (platform_admin required) */
-        post: operations["admin_create_user_api_v1_admin_users_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/users/{user_id}/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Grant a global role to an existing user (platform_admin required) */
-        post: operations["admin_grant_user_role_api_v1_admin_users__user_id__roles_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/users/{user_id}/roles/{role}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Revoke a global role from a user (platform_admin required) */
-        delete: operations["admin_revoke_user_role_api_v1_admin_users__user_id__roles__role__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/organizations": {
         parameters: {
             query?: never;
@@ -324,7 +228,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Organization */
+        patch: operations["update_organization_api_v1_organizations__org_id__patch"];
         trace?: never;
     };
     "/api/v1/organizations/{org_id}/submit-verification": {
@@ -504,6 +409,103 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get authenticated user profile and effective contexts
+         * @description Verify the caller's session and resolve the internal ExperienceBridge user record in PostgreSQL, and return the user's profile, active role grants, and effective portal contexts (API-ID-01).
+         */
+        get: operations["get_current_user_profile_api_v1_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update My Account */
+        patch: operations["update_my_account_api_v1_me_patch"];
+        trace?: never;
+    };
+    "/api/v1/me/student-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get authenticated student profile
+         * @description Return the authenticated student's editable profile fields together with account identity attributes.
+         */
+        get: operations["get_my_student_profile_api_v1_me_student_profile_get"];
+        /**
+         * Update authenticated student profile
+         * @description Persist editable student profile fields (display_name, headline, bio, academic details, availability, links, self-reported skills, and top projects) while keeping email and identity subject governed by the account.
+         */
+        put: operations["put_my_student_profile_api_v1_me_student_profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all users with roles and status (platform_admin required) */
+        get: operations["admin_list_users_api_v1_admin_users_get"];
+        put?: never;
+        /** Create a new user account with credentials and role (platform_admin required) */
+        post: operations["admin_create_user_api_v1_admin_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grant a global role to an existing user (platform_admin required) */
+        post: operations["admin_grant_user_role_api_v1_admin_users__user_id__roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a global role from a user (platform_admin required) */
+        delete: operations["admin_revoke_user_role_api_v1_admin_users__user_id__roles__role__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1300,6 +1302,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/close-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close Applications */
+        post: operations["close_applications_api_v1_projects__project_id__close_applications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Project */
+        post: operations["cancel_project_api_v1_projects__project_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mentor-reviews/{review_id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct Mentor Review */
+        post: operations["correct_mentor_review_api_v1_mentor_reviews__review_id__corrections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization-reviews/{review_id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct Organization Review */
+        post: operations["correct_organization_review_api_v1_organization_reviews__review_id__corrections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/passport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Passport */
+        get: operations["my_passport_api_v1_me_passport_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/participations/{participation_id}/passport-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Passport Preview */
+        get: operations["passport_preview_api_v1_participations__participation_id__passport_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Report */
+        post: operations["create_report_api_v1_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Reports */
+        get: operations["my_reports_api_v1_me_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report Queue */
+        get: operations["report_queue_api_v1_admin_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report Case */
+        get: operations["report_case_api_v1_admin_reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{report_id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Act On Report */
+        post: operations["act_on_report_api_v1_admin_reports__report_id__actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1352,6 +1541,11 @@ export interface components {
              * @constant
              */
             data_origin: "synthetic";
+        };
+        /** AccountUpdate */
+        AccountUpdate: {
+            /** Display Name */
+            display_name: string;
         };
         /** AdminApplicationOversight */
         AdminApplicationOversight: {
@@ -2050,6 +2244,22 @@ export interface components {
              */
             directory_opt_in: boolean;
         };
+        /** MentorReviewCorrection */
+        MentorReviewCorrection: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "reviewed" | "revision_requested" | "unable_to_assess";
+            /** Observations */
+            observations?: components["schemas"]["MentorObservation"][];
+            /** Participant Feedback */
+            participant_feedback: string;
+            /** Manager Summary */
+            manager_summary?: string | null;
+            /** Correction Reason */
+            correction_reason: string;
+        };
         /** MentorReviewCreate */
         MentorReviewCreate: {
             /**
@@ -2115,6 +2325,13 @@ export interface components {
             manager_summary?: string | null;
             /** Supersedes Review Id */
             supersedes_review_id?: string | null;
+            /** Correction Reason */
+            correction_reason?: string | null;
+            /**
+             * Is Current
+             * @default true
+             */
+            is_current: boolean;
             /**
              * Data Origin
              * @constant
@@ -2376,6 +2593,20 @@ export interface components {
              */
             data_origin: "synthetic";
         };
+        /** OrganizationReviewCorrection */
+        OrganizationReviewCorrection: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accepted" | "revisions_requested" | "rejected";
+            /** Criteria Results */
+            criteria_results?: components["schemas"]["OrganizationCriterionResult"][];
+            /** Explanation */
+            explanation: string;
+            /** Correction Reason */
+            correction_reason: string;
+        };
         /** OrganizationReviewCreate */
         OrganizationReviewCreate: {
             /**
@@ -2437,11 +2668,25 @@ export interface components {
             explanation: string;
             /** Supersedes Review Id */
             supersedes_review_id?: string | null;
+            /** Correction Reason */
+            correction_reason?: string | null;
+            /**
+             * Is Current
+             * @default true
+             */
+            is_current: boolean;
             /**
              * Data Origin
              * @constant
              */
             data_origin: "synthetic";
+        };
+        /** OrganizationUpdate */
+        OrganizationUpdate: {
+            /** Display Name */
+            display_name: string;
+            /** Description */
+            description: string;
         };
         /** ParticipationDetail */
         ParticipationDetail: {
@@ -2557,6 +2802,161 @@ export interface components {
             data_origin: "synthetic";
             terms_acceptance: components["schemas"]["AcceptanceRead"];
         };
+        /** PassportArtifact */
+        PassportArtifact: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "external_url" | "text_excerpt";
+            /** Label */
+            label: string;
+            /** Url */
+            url?: string | null;
+        };
+        /**
+         * PassportDeliverable
+         * @description The latest submitted revision for one milestone.
+         */
+        PassportDeliverable: {
+            /**
+             * Submission Id
+             * Format: uuid
+             */
+            submission_id: string;
+            /** Milestone Index */
+            milestone_index: number;
+            /** Milestone Title */
+            milestone_title: string;
+            /** Revision No */
+            revision_no: number;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Summary */
+            summary: string;
+            /** Contribution Statement */
+            contribution_statement: string;
+            /** Provenance */
+            provenance: ("self_reported" | "platform_recorded" | "mentor_reviewed" | "organization_accepted")[];
+            /** Artifacts */
+            artifacts: components["schemas"]["PassportArtifact"][];
+            mentor_review?: components["schemas"]["PassportMentorReview"] | null;
+            organization_review?: components["schemas"]["PassportOrganizationReview"] | null;
+        };
+        /** PassportEntry */
+        PassportEntry: {
+            /**
+             * Participation Id
+             * Format: uuid
+             */
+            participation_id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Title */
+            project_title: string;
+            /** Project Description */
+            project_description: string;
+            /** Organization Name */
+            organization_name: string;
+            /** Organization Verified */
+            organization_verified: boolean;
+            /** Participation Status */
+            participation_status: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Verified */
+            verified: boolean;
+            /** Deliverables */
+            deliverables: components["schemas"]["PassportDeliverable"][];
+            /** Limits */
+            limits: string[];
+            /**
+             * Data Origin
+             * @constant
+             */
+            data_origin: "synthetic";
+        };
+        /** PassportMentorReview */
+        PassportMentorReview: {
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            /** Mentor Name */
+            mentor_name: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "reviewed" | "revision_requested" | "unable_to_assess";
+            /** Observations */
+            observations: components["schemas"]["MentorObservation"][];
+            /** Feedback */
+            feedback?: string | null;
+            /**
+             * Reviewed At
+             * Format: date-time
+             */
+            reviewed_at: string;
+            /**
+             * Corrected
+             * @default false
+             */
+            corrected: boolean;
+        };
+        /** PassportOrganizationReview */
+        PassportOrganizationReview: {
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            /** Reviewer Name */
+            reviewer_name: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accepted" | "revisions_requested" | "rejected";
+            /** Criteria Results */
+            criteria_results: components["schemas"]["OrganizationCriterionResult"][];
+            /** Explanation */
+            explanation: string;
+            /**
+             * Reviewed At
+             * Format: date-time
+             */
+            reviewed_at: string;
+            /**
+             * Corrected
+             * @default false
+             */
+            corrected: boolean;
+        };
+        /** PassportRead */
+        PassportRead: {
+            /**
+             * Student User Id
+             * Format: uuid
+             */
+            student_user_id: string;
+            /** Student Display Name */
+            student_display_name: string;
+            /** Entries */
+            entries: components["schemas"]["PassportEntry"][];
+        };
         /** ProjectCreate */
         ProjectCreate: {
             /** Title */
@@ -2662,6 +3062,13 @@ export interface components {
             /** Org Reviewer User Id */
             org_reviewer_user_id?: string | null;
             latest_moderation?: components["schemas"]["ModerationSummary"] | null;
+            /**
+             * On Hold
+             * @default false
+             */
+            on_hold: boolean;
+            /** Cancellation Reason */
+            cancellation_reason?: string | null;
         };
         /** ProjectReviewItem */
         ProjectReviewItem: {
@@ -2703,6 +3110,157 @@ export interface components {
             password: string;
             /** Display Name */
             display_name: string;
+        };
+        /** ReportActionCreate */
+        ReportActionCreate: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "triage" | "investigate" | "escalate" | "resolve" | "hold_project" | "release_project";
+            /** Explanation */
+            explanation: string;
+        };
+        /** ReportActionRead */
+        ReportActionRead: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "triage" | "investigate" | "escalate" | "resolve" | "hold_project" | "release_project";
+            /** Explanation */
+            explanation: string;
+            /** Admin Name */
+            admin_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ReportCase */
+        ReportCase: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Row Version */
+            row_version: number;
+            /** Project Id */
+            project_id: string | null;
+            /** Participation Id */
+            participation_id: string | null;
+            /** Project Title */
+            project_title?: string | null;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "safety" | "unfair_work" | "nonpayment" | "harassment" | "confidentiality" | "fraud" | "other";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "urgent";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "triaged" | "investigating" | "resolved" | "escalated";
+            /** Details */
+            details: string;
+            reporter: components["schemas"]["ReviewPerson"];
+            /** Organization Name */
+            organization_name?: string | null;
+            /**
+             * Project On Hold
+             * @default false
+             */
+            project_on_hold: boolean;
+            assigned_admin?: components["schemas"]["ReviewPerson"] | null;
+            /**
+             * Actions
+             * @default []
+             */
+            actions: components["schemas"]["ReportActionRead"][];
+        };
+        /** ReportCasePage */
+        ReportCasePage: {
+            /** Items */
+            items: components["schemas"]["ReportCase"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** ReportCreate */
+        ReportCreate: {
+            /** Project Id */
+            project_id?: string | null;
+            /** Participation Id */
+            participation_id?: string | null;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "safety" | "unfair_work" | "nonpayment" | "harassment" | "confidentiality" | "fraud" | "other";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "urgent";
+            /** Details */
+            details: string;
+        };
+        /**
+         * ReportSummary
+         * @description What the person who reported can see. Admin notes are never included.
+         */
+        ReportSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Row Version */
+            row_version: number;
+            /** Project Id */
+            project_id: string | null;
+            /** Participation Id */
+            participation_id: string | null;
+            /** Project Title */
+            project_title?: string | null;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "safety" | "unfair_work" | "nonpayment" | "harassment" | "confidentiality" | "fraud" | "other";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "urgent";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "triaged" | "investigating" | "resolved" | "escalated";
+        };
+        /** ReportSummaryPage */
+        ReportSummaryPage: {
+            /** Items */
+            items: components["schemas"]["ReportSummary"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /** RequiredReason */
         RequiredReason: {
@@ -3420,226 +3978,6 @@ export interface operations {
             };
         };
     };
-    get_current_user_profile_api_v1_me_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserSelf"];
-                };
-            };
-            /** @description Missing, invalid, or expired authentication credentials. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Authenticated user account is suspended or disabled. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    get_my_student_profile_api_v1_me_student_profile_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudentProfileRead"];
-                };
-            };
-        };
-    };
-    put_my_student_profile_api_v1_me_student_profile_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StudentProfileUpsert"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudentProfileRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_list_users_api_v1_admin_users_get: {
-        parameters: {
-            query?: {
-                role?: ("student" | "mentor_candidate" | "platform_admin") | null;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminUserOversightPage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_create_user_api_v1_admin_users_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdminCreateUserRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminUserOversight"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_grant_user_role_api_v1_admin_users__user_id__roles_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdminGrantRoleRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminUserOversight"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    admin_revoke_user_role_api_v1_admin_users__user_id__roles__role__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: string;
-                role: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminUserOversight"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     create_organization_api_v1_organizations_post: {
         parameters: {
             query?: never;
@@ -3703,6 +4041,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_organization_api_v1_organizations__org_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -4019,6 +4392,259 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminParticipationOversightPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_current_user_profile_api_v1_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSelf"];
+                };
+            };
+            /** @description Missing, invalid, or expired authentication credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated user account is suspended or disabled. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_my_account_api_v1_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSelf"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_student_profile_api_v1_me_student_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentProfileRead"];
+                };
+            };
+        };
+    };
+    put_my_student_profile_api_v1_me_student_profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudentProfileUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentProfileRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_users_api_v1_admin_users_get: {
+        parameters: {
+            query?: {
+                role?: ("student" | "mentor_candidate" | "platform_admin") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOversightPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_create_user_api_v1_admin_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCreateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOversight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_grant_user_role_api_v1_admin_users__user_id__roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminGrantRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOversight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_revoke_user_role_api_v1_admin_users__user_id__roles__role__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOversight"];
                 };
             };
             /** @description Validation Error */
@@ -5771,6 +6397,347 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationReviewRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_applications_api_v1_projects__project_id__close_applications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Empty"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_project_api_v1_projects__project_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequiredReason"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_mentor_review_api_v1_mentor_reviews__review_id__corrections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MentorReviewCorrection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentorReviewView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_organization_review_api_v1_organization_reviews__review_id__corrections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationReviewCorrection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationReviewRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_passport_api_v1_me_passport_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassportRead"];
+                };
+            };
+        };
+    };
+    passport_preview_api_v1_participations__participation_id__passport_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassportEntry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_report_api_v1_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_reports_api_v1_me_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSummaryPage"];
+                };
+            };
+        };
+    };
+    report_queue_api_v1_admin_reports_get: {
+        parameters: {
+            query?: {
+                status?: ("open" | "triaged" | "investigating" | "resolved" | "escalated") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCasePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_case_api_v1_admin_reports__report_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCase"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_on_report_api_v1_admin_reports__report_id__actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportActionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCase"];
                 };
             };
             /** @description Validation Error */

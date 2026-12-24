@@ -7,7 +7,9 @@ import { assessmentsApi } from "./areas/assessments";
 import { identityApi } from "./areas/identity";
 import { mentorshipApi } from "./areas/mentorship";
 import { organizationsApi } from "./areas/organizations";
+import { passportsApi } from "./areas/passports";
 import { projectsApi } from "./areas/projects";
+import { safetyApi } from "./areas/safety";
 import { getApiClient } from "./client";
 
 export { apiError, type ApiResult } from "./request";
@@ -24,6 +26,8 @@ export function createPortalApi() {
     ...applicationsApi(client),
     ...projectsApi(client),
     ...organizationsApi(client),
+    ...passportsApi(client),
+    ...safetyApi(client),
   };
 }
 

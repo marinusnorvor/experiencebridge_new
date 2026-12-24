@@ -317,352 +317,6 @@
         }
       }
     },
-    "/api/v1/me": {
-      "get": {
-        "tags": [
-          "Identity & Authorization"
-        ],
-        "summary": "Get authenticated user profile and effective contexts",
-        "description": "Verify the caller's session and resolve the internal ExperienceBridge user record in PostgreSQL, and return the user's profile, active role grants, and effective portal contexts (API-ID-01).",
-        "operationId": "get_current_user_profile_api_v1_me_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserSelf"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid, or expired authentication credentials."
-          },
-          "403": {
-            "description": "Authenticated user account is suspended or disabled."
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ]
-      }
-    },
-    "/api/v1/me/student-profile": {
-      "get": {
-        "tags": [
-          "Identity & Authorization"
-        ],
-        "summary": "Get authenticated student profile",
-        "description": "Return the authenticated student's editable profile fields together with account identity attributes.",
-        "operationId": "get_my_student_profile_api_v1_me_student_profile_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StudentProfileRead"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ]
-      },
-      "put": {
-        "tags": [
-          "Identity & Authorization"
-        ],
-        "summary": "Update authenticated student profile",
-        "description": "Persist editable student profile fields (display_name, headline, bio, academic details, availability, links, self-reported skills, and top projects) while keeping email and identity subject governed by the account.",
-        "operationId": "put_my_student_profile_api_v1_me_student_profile_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StudentProfileUpsert"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StudentProfileRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ]
-      }
-    },
-    "/api/v1/admin/users": {
-      "get": {
-        "tags": [
-          "Identity & Authorization"
-        ],
-        "summary": "List all users with roles and status (platform_admin required)",
-        "operationId": "admin_list_users_api_v1_admin_users_get",
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "role",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "student",
-                    "mentor_candidate",
-                    "platform_admin"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Role"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 200,
-              "minimum": 1,
-              "default": 100,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminUserOversightPage"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Identity & Authorization"
-        ],
-        "summary": "Create a new user account with credentials and role (platform_admin required)",
-        "operationId": "admin_create_user_api_v1_admin_users_post",
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminCreateUserRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminUserOversight"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/users/{user_id}/roles": {
-      "post": {
-        "tags": [
-          "Identity & Authorization"
-        ],
-        "summary": "Grant a global role to an existing user (platform_admin required)",
-        "operationId": "admin_grant_user_role_api_v1_admin_users__user_id__roles_post",
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "User Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminGrantRoleRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminUserOversight"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/users/{user_id}/roles/{role}": {
-      "delete": {
-        "tags": [
-          "Identity & Authorization"
-        ],
-        "summary": "Revoke a global role from a user (platform_admin required)",
-        "operationId": "admin_revoke_user_role_api_v1_admin_users__user_id__roles__role__delete",
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "User Id"
-            }
-          },
-          {
-            "name": "role",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Role"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminUserOversight"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/organizations": {
       "post": {
         "tags": [
@@ -759,6 +413,62 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Supervisor workflow"
+        ],
+        "summary": "Update Organization",
+        "operationId": "update_organization_api_v1_organizations__org_id__patch",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationUpdate"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1439,6 +1149,396 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminParticipationOversightPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "Get authenticated user profile and effective contexts",
+        "description": "Verify the caller's session and resolve the internal ExperienceBridge user record in PostgreSQL, and return the user's profile, active role grants, and effective portal contexts (API-ID-01).",
+        "operationId": "get_current_user_profile_api_v1_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSelf"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired authentication credentials."
+          },
+          "403": {
+            "description": "Authenticated user account is suspended or disabled."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "Update My Account",
+        "operationId": "update_my_account_api_v1_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSelf"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/student-profile": {
+      "get": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "Get authenticated student profile",
+        "description": "Return the authenticated student's editable profile fields together with account identity attributes.",
+        "operationId": "get_my_student_profile_api_v1_me_student_profile_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentProfileRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "Update authenticated student profile",
+        "description": "Persist editable student profile fields (display_name, headline, bio, academic details, availability, links, self-reported skills, and top projects) while keeping email and identity subject governed by the account.",
+        "operationId": "put_my_student_profile_api_v1_me_student_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentProfileUpsert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentProfileRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "List all users with roles and status (platform_admin required)",
+        "operationId": "admin_list_users_api_v1_admin_users_get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "student",
+                    "mentor_candidate",
+                    "platform_admin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOversightPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "Create a new user account with credentials and role (platform_admin required)",
+        "operationId": "admin_create_user_api_v1_admin_users_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateUserRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOversight"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{user_id}/roles": {
+      "post": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "Grant a global role to an existing user (platform_admin required)",
+        "operationId": "admin_grant_user_role_api_v1_admin_users__user_id__roles_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminGrantRoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOversight"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{user_id}/roles/{role}": {
+      "delete": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "Revoke a global role from a user (platform_admin required)",
+        "operationId": "admin_revoke_user_role_api_v1_admin_users__user_id__roles__role__delete",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOversight"
                 }
               }
             }
@@ -4253,6 +4353,551 @@
           }
         }
       }
+    },
+    "/api/v1/projects/{project_id}/close-applications": {
+      "post": {
+        "tags": [
+          "Supervisor workflow"
+        ],
+        "summary": "Close Applications",
+        "operationId": "close_applications_api_v1_projects__project_id__close_applications_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/cancel": {
+      "post": {
+        "tags": [
+          "Supervisor workflow"
+        ],
+        "summary": "Cancel Project",
+        "operationId": "cancel_project_api_v1_projects__project_id__cancel_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequiredReason"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mentor-reviews/{review_id}/corrections": {
+      "post": {
+        "tags": [
+          "Assessments & Reviews"
+        ],
+        "summary": "Correct Mentor Review",
+        "operationId": "correct_mentor_review_api_v1_mentor_reviews__review_id__corrections_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Review Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MentorReviewCorrection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MentorReviewView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organization-reviews/{review_id}/corrections": {
+      "post": {
+        "tags": [
+          "Assessments & Reviews"
+        ],
+        "summary": "Correct Organization Review",
+        "operationId": "correct_organization_review_api_v1_organization_reviews__review_id__corrections_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Review Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationReviewCorrection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationReviewRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/passport": {
+      "get": {
+        "tags": [
+          "Experience Passport"
+        ],
+        "summary": "My Passport",
+        "operationId": "my_passport_api_v1_me_passport_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/participations/{participation_id}/passport-preview": {
+      "get": {
+        "tags": [
+          "Experience Passport"
+        ],
+        "summary": "Passport Preview",
+        "operationId": "passport_preview_api_v1_participations__participation_id__passport_preview_get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "participation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Participation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports": {
+      "post": {
+        "tags": [
+          "Safety"
+        ],
+        "summary": "Create Report",
+        "operationId": "create_report_api_v1_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/reports": {
+      "get": {
+        "tags": [
+          "Safety"
+        ],
+        "summary": "My Reports",
+        "operationId": "my_reports_api_v1_me_reports_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSummaryPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/reports": {
+      "get": {
+        "tags": [
+          "Safety"
+        ],
+        "summary": "Report Queue",
+        "operationId": "report_queue_api_v1_admin_reports_get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "triaged",
+                    "investigating",
+                    "resolved",
+                    "escalated"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCasePage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/{report_id}": {
+      "get": {
+        "tags": [
+          "Safety"
+        ],
+        "summary": "Report Case",
+        "operationId": "report_case_api_v1_admin_reports__report_id__get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCase"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/{report_id}/actions": {
+      "post": {
+        "tags": [
+          "Safety"
+        ],
+        "summary": "Act On Report",
+        "operationId": "act_on_report_api_v1_admin_reports__report_id__actions_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportActionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCase"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4327,6 +4972,22 @@
           "data_origin"
         ],
         "title": "AcceptanceRead"
+      },
+      "AccountUpdate": {
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Display Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "display_name"
+        ],
+        "title": "AccountUpdate"
       },
       "AdminApplicationOversight": {
         "properties": {
@@ -4879,8 +5540,8 @@
           },
           "weekly_minutes_available": {
             "type": "integer",
-            "maximum": 10080,
-            "exclusiveMinimum": 0,
+            "maximum": 10080.0,
+            "exclusiveMinimum": 0.0,
             "title": "Weekly Minutes Available"
           }
         },
@@ -5866,8 +6527,8 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 5,
-                "minimum": 1
+                "maximum": 5.0,
+                "minimum": 1.0
               },
               {
                 "type": "null"
@@ -6010,8 +6671,8 @@
           },
           "weekly_review_capacity": {
             "type": "integer",
-            "maximum": 50,
-            "minimum": 1,
+            "maximum": 50.0,
+            "minimum": 1.0,
             "title": "Weekly Review Capacity"
           },
           "directory_opt_in": {
@@ -6029,6 +6690,59 @@
           "weekly_review_capacity"
         ],
         "title": "MentorProfileWrite"
+      },
+      "MentorReviewCorrection": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "reviewed",
+              "revision_requested",
+              "unable_to_assess"
+            ],
+            "title": "Decision"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/MentorObservation"
+            },
+            "type": "array",
+            "title": "Observations"
+          },
+          "participant_feedback": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 10,
+            "title": "Participant Feedback"
+          },
+          "manager_summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Summary"
+          },
+          "correction_reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Correction Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision",
+          "participant_feedback",
+          "correction_reason"
+        ],
+        "title": "MentorReviewCorrection"
       },
       "MentorReviewCreate": {
         "properties": {
@@ -6195,6 +6909,22 @@
               }
             ],
             "title": "Supersedes Review Id"
+          },
+          "correction_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction Reason"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current",
+            "default": true
           },
           "data_origin": {
             "type": "string",
@@ -6756,6 +7486,46 @@
         ],
         "title": "OrganizationRead"
       },
+      "OrganizationReviewCorrection": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "revisions_requested",
+              "rejected"
+            ],
+            "title": "Decision"
+          },
+          "criteria_results": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationCriterionResult"
+            },
+            "type": "array",
+            "title": "Criteria Results"
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 10,
+            "title": "Explanation"
+          },
+          "correction_reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Correction Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision",
+          "explanation",
+          "correction_reason"
+        ],
+        "title": "OrganizationReviewCorrection"
+      },
       "OrganizationReviewCreate": {
         "properties": {
           "decision": {
@@ -6891,6 +7661,22 @@
             ],
             "title": "Supersedes Review Id"
           },
+          "correction_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction Reason"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current",
+            "default": true
+          },
           "data_origin": {
             "type": "string",
             "const": "synthetic",
@@ -6911,6 +7697,29 @@
           "data_origin"
         ],
         "title": "OrganizationReviewRead"
+      },
+      "OrganizationUpdate": {
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Display Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 10,
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "display_name",
+          "description"
+        ],
+        "title": "OrganizationUpdate"
       },
       "ParticipationDetail": {
         "properties": {
@@ -7175,6 +7984,356 @@
         ],
         "title": "ParticipationRead"
       },
+      "PassportArtifact": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "external_url",
+              "text_excerpt"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "PassportArtifact"
+      },
+      "PassportDeliverable": {
+        "properties": {
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id"
+          },
+          "milestone_index": {
+            "type": "integer",
+            "title": "Milestone Index"
+          },
+          "milestone_title": {
+            "type": "string",
+            "title": "Milestone Title"
+          },
+          "revision_no": {
+            "type": "integer",
+            "title": "Revision No"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "contribution_statement": {
+            "type": "string",
+            "title": "Contribution Statement"
+          },
+          "provenance": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "self_reported",
+                "platform_recorded",
+                "mentor_reviewed",
+                "organization_accepted"
+              ]
+            },
+            "type": "array",
+            "title": "Provenance"
+          },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/PassportArtifact"
+            },
+            "type": "array",
+            "title": "Artifacts"
+          },
+          "mentor_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassportMentorReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organization_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassportOrganizationReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "submission_id",
+          "milestone_index",
+          "milestone_title",
+          "revision_no",
+          "submitted_at",
+          "summary",
+          "contribution_statement",
+          "provenance",
+          "artifacts"
+        ],
+        "title": "PassportDeliverable",
+        "description": "The latest submitted revision for one milestone."
+      },
+      "PassportEntry": {
+        "properties": {
+          "participation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Participation Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project_title": {
+            "type": "string",
+            "title": "Project Title"
+          },
+          "project_description": {
+            "type": "string",
+            "title": "Project Description"
+          },
+          "organization_name": {
+            "type": "string",
+            "title": "Organization Name"
+          },
+          "organization_verified": {
+            "type": "boolean",
+            "title": "Organization Verified"
+          },
+          "participation_status": {
+            "type": "string",
+            "title": "Participation Status"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          },
+          "deliverables": {
+            "items": {
+              "$ref": "#/components/schemas/PassportDeliverable"
+            },
+            "type": "array",
+            "title": "Deliverables"
+          },
+          "limits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limits"
+          },
+          "data_origin": {
+            "type": "string",
+            "const": "synthetic",
+            "title": "Data Origin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "participation_id",
+          "project_id",
+          "project_title",
+          "project_description",
+          "organization_name",
+          "organization_verified",
+          "participation_status",
+          "started_at",
+          "verified",
+          "deliverables",
+          "limits",
+          "data_origin"
+        ],
+        "title": "PassportEntry"
+      },
+      "PassportMentorReview": {
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Review Id"
+          },
+          "mentor_name": {
+            "type": "string",
+            "title": "Mentor Name"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "reviewed",
+              "revision_requested",
+              "unable_to_assess"
+            ],
+            "title": "Decision"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/MentorObservation"
+            },
+            "type": "array",
+            "title": "Observations"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reviewed At"
+          },
+          "corrected": {
+            "type": "boolean",
+            "title": "Corrected",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "review_id",
+          "mentor_name",
+          "decision",
+          "observations",
+          "reviewed_at"
+        ],
+        "title": "PassportMentorReview"
+      },
+      "PassportOrganizationReview": {
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Review Id"
+          },
+          "reviewer_name": {
+            "type": "string",
+            "title": "Reviewer Name"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "revisions_requested",
+              "rejected"
+            ],
+            "title": "Decision"
+          },
+          "criteria_results": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationCriterionResult"
+            },
+            "type": "array",
+            "title": "Criteria Results"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reviewed At"
+          },
+          "corrected": {
+            "type": "boolean",
+            "title": "Corrected",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "review_id",
+          "reviewer_name",
+          "decision",
+          "criteria_results",
+          "explanation",
+          "reviewed_at"
+        ],
+        "title": "PassportOrganizationReview"
+      },
+      "PassportRead": {
+        "properties": {
+          "student_user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student User Id"
+          },
+          "student_display_name": {
+            "type": "string",
+            "title": "Student Display Name"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/PassportEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "student_user_id",
+          "student_display_name",
+          "entries"
+        ],
+        "title": "PassportRead"
+      },
       "ProjectCreate": {
         "properties": {
           "title": {
@@ -7191,8 +8350,8 @@
           },
           "capacity": {
             "type": "integer",
-            "maximum": 100,
-            "minimum": 1,
+            "maximum": 100.0,
+            "minimum": 1.0,
             "title": "Capacity"
           },
           "org_reviewer_user_id": {
@@ -7214,8 +8373,8 @@
           },
           "estimated_minutes": {
             "type": "integer",
-            "maximum": 100000,
-            "exclusiveMinimum": 0,
+            "maximum": 100000.0,
+            "exclusiveMinimum": 0.0,
             "title": "Estimated Minutes"
           },
           "start_on": {
@@ -7502,6 +8661,22 @@
                 "type": "null"
               }
             ]
+          },
+          "on_hold": {
+            "type": "boolean",
+            "title": "On Hold",
+            "default": false
+          },
+          "cancellation_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellation Reason"
           }
         },
         "type": "object",
@@ -7673,6 +8848,433 @@
           "display_name"
         ],
         "title": "RegistrationBody"
+      },
+      "ReportActionCreate": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "triage",
+              "investigate",
+              "escalate",
+              "resolve",
+              "hold_project",
+              "release_project"
+            ],
+            "title": "Action"
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Explanation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "explanation"
+        ],
+        "title": "ReportActionCreate"
+      },
+      "ReportActionRead": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "triage",
+              "investigate",
+              "escalate",
+              "resolve",
+              "hold_project",
+              "release_project"
+            ],
+            "title": "Action"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "admin_name": {
+            "type": "string",
+            "title": "Admin Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "explanation",
+          "admin_name",
+          "created_at"
+        ],
+        "title": "ReportActionRead"
+      },
+      "ReportCase": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "row_version": {
+            "type": "integer",
+            "title": "Row Version"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "participation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participation Id"
+          },
+          "project_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Title"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "safety",
+              "unfair_work",
+              "nonpayment",
+              "harassment",
+              "confidentiality",
+              "fraud",
+              "other"
+            ],
+            "title": "Category"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "urgent"
+            ],
+            "title": "Severity"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "triaged",
+              "investigating",
+              "resolved",
+              "escalated"
+            ],
+            "title": "Status"
+          },
+          "details": {
+            "type": "string",
+            "title": "Details"
+          },
+          "reporter": {
+            "$ref": "#/components/schemas/ReviewPerson"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
+          "project_on_hold": {
+            "type": "boolean",
+            "title": "Project On Hold",
+            "default": false
+          },
+          "assigned_admin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ReportActionRead"
+            },
+            "type": "array",
+            "title": "Actions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "row_version",
+          "project_id",
+          "participation_id",
+          "category",
+          "severity",
+          "status",
+          "details",
+          "reporter"
+        ],
+        "title": "ReportCase"
+      },
+      "ReportCasePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportCase"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ReportCasePage"
+      },
+      "ReportCreate": {
+        "properties": {
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "participation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participation Id"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "safety",
+              "unfair_work",
+              "nonpayment",
+              "harassment",
+              "confidentiality",
+              "fraud",
+              "other"
+            ],
+            "title": "Category"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "urgent"
+            ],
+            "title": "Severity"
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 20,
+            "title": "Details"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "category",
+          "severity",
+          "details"
+        ],
+        "title": "ReportCreate"
+      },
+      "ReportSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "row_version": {
+            "type": "integer",
+            "title": "Row Version"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "participation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participation Id"
+          },
+          "project_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Title"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "safety",
+              "unfair_work",
+              "nonpayment",
+              "harassment",
+              "confidentiality",
+              "fraud",
+              "other"
+            ],
+            "title": "Category"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "urgent"
+            ],
+            "title": "Severity"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "triaged",
+              "investigating",
+              "resolved",
+              "escalated"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "row_version",
+          "project_id",
+          "participation_id",
+          "category",
+          "severity",
+          "status"
+        ],
+        "title": "ReportSummary",
+        "description": "What the person who reported can see. Admin notes are never included."
+      },
+      "ReportSummaryPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ReportSummaryPage"
       },
       "RequiredReason": {
         "properties": {
@@ -7996,15 +9598,15 @@
           },
           "graduation_year": {
             "type": "integer",
-            "maximum": 2100,
-            "minimum": 1950,
+            "maximum": 2100.0,
+            "minimum": 1950.0,
             "title": "Graduation Year",
             "default": 2026
           },
           "weekly_hours_available": {
             "type": "integer",
-            "maximum": 80,
-            "minimum": 1,
+            "maximum": 80.0,
+            "minimum": 1.0,
             "title": "Weekly Hours Available",
             "default": 10
           },
@@ -8132,7 +9734,7 @@
         "properties": {
           "milestone_index": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": 0.0,
             "title": "Milestone Index"
           },
           "summary": {
@@ -8369,7 +9971,7 @@
             "anyOf": [
               {
                 "type": "number",
-                "exclusiveMinimum": 0
+                "exclusiveMinimum": 0.0
               },
               {
                 "type": "string"

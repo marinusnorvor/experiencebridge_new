@@ -49,3 +49,16 @@ export function apiError(payload: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+type ClientResult<T> = { data?: T; error?: unknown; response: Response };
+
+/** Run one API call and return a result that never throws. Use this for new calls. */
+export async function send<T>(call: Promise<ClientResult<T>>, fallback: string): Promise<ApiResult<T>> {
+  try {
+    const { data, error, response } = await call;
+    if (!response.ok || data === undefined) return { data: null, error: apiError(error, fallback), status: response.status };
+    return { data, error: null, status: response.status };
+  } catch {
+    return { data: null, error: "We couldn't reach ExperienceBridge. Check your connection and try again.", status: 0 };
+  }
+}

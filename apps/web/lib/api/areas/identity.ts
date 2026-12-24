@@ -1,6 +1,6 @@
 /** Accounts and student profiles. */
-import type { UserSelf } from "@experiencebridge/api-client";
-import { apiError, headers, type ApiClient, type ApiResult } from "../request";
+import type { AccountUpdate, UserSelf } from "@experiencebridge/api-client";
+import { apiError, headers, send, type ApiClient, type ApiResult } from "../request";
 import type { StudentProfileDTO, StudentProfileUpsertInput } from "../types";
 
 export const identityApi = (client: ApiClient) => ({
@@ -46,4 +46,6 @@ export const identityApi = (client: ApiClient) => ({
       return { data: null, error: e instanceof Error ? e.message : "Network error", status: 0 };
     }
   },
+  updateAccount: (body: AccountUpdate, rowVersion: number) =>
+    send(client.PATCH("/api/v1/me", { body, headers: headers(rowVersion) }), "Your changes didn't save. Try again."),
 });
