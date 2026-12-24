@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ReportCreate } from "@experiencebridge/api-client";
 import { usePortalApi } from "@/lib/api/portal-api";
+import { generateKey } from "@/lib/api/request";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Textarea, inputClass } from "@/components/ui/field";
@@ -32,6 +33,9 @@ export function ReportConcernDialog({ open, onOpenChange, target, subject, onSen
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  // One key per version of the report: a retry reuses it, an edit starts a new one.
+  const key = useRef("");
+  useEffect(() => { key.current = ""; }, [category, severity, details]);
 
   const length = details.trim().length;
   const errors = checked ? {
@@ -56,9 +60,10 @@ export function ReportConcernDialog({ open, onOpenChange, target, subject, onSen
       return;
     }
     setBusy(true);
+    key.current ||= generateKey();
     try {
       const where = "participationId" in target ? { participation_id: target.participationId } : { project_id: target.projectId };
-      const result = await (await getApi()).createReport({ ...where, category, severity, details });
+      const result = await (await getApi()).createReport({ ...where, category, severity, details }, key.current);
       if (result.error) { setError(result.error); return; }
       setCategory(""); setSeverity(""); setDetails(""); setSent(true);
       onSent?.();
@@ -107,7 +112,7 @@ export function ReportConcernDialog({ open, onOpenChange, target, subject, onSen
         </Field>
         <div className="space-y-1 text-[13px] text-ink-500">
           <p className="font-medium text-ink-900">Who can see this</p>
-          <p>Administrators can read your report and see your name. An administrator who is part of this project can&apos;t open it, but the activity log may show them that you sent a report.</p>
+          <p>Administrators can read your report and see your name. An administrator who is part of this project can&apos;t open it.</p>
           <p>We don&apos;t show it to the organisation, the student or the mentor. If we act on it, they may still guess that someone raised a concern.</p>
         </div>
         {error && <p role="alert" className="rounded-xl border border-danger/25 bg-danger-bg p-3 text-sm text-danger-text">{error}</p>}

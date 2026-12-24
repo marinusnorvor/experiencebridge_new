@@ -3,8 +3,9 @@ import type { ReportActionCreate, ReportCreate, ReportStatus } from "@experience
 import { headers, send, type ApiClient } from "../request";
 
 export const safetyApi = (client: ApiClient) => ({
-  createReport: (body: ReportCreate) =>
-    send(client.POST("/api/v1/reports", { body, headers: headers() }), "Your report didn't send. Try again."),
+  /** Pass the same key when retrying, so a lost reply never sends the report twice. */
+  createReport: (body: ReportCreate, key: string) =>
+    send(client.POST("/api/v1/reports", { body, headers: headers(undefined, key) }), "Your report didn't send. Try again."),
   getMyReports: () =>
     send(client.GET("/api/v1/me/reports", { cache: "no-store" }), "We couldn't load your reports."),
   getReports: (status?: ReportStatus) =>

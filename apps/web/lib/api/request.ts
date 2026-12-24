@@ -8,7 +8,7 @@ export interface ApiResult<T> {
   status: number;
 }
 
-function generateKey(): string {
+export function generateKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
@@ -16,9 +16,9 @@ function generateKey(): string {
 }
 
 /** Every write carries a one-time key, and the version it was based on so newer changes are never overwritten. */
-export function headers(rowVersion?: number): Record<string, string> {
+export function headers(rowVersion?: number, key = generateKey()): Record<string, string> {
   const h: Record<string, string> = {
-    "Idempotency-Key": generateKey(),
+    "Idempotency-Key": key,
   };
   if (typeof rowVersion === "number") {
     h["If-Match"] = `"${rowVersion}"`;

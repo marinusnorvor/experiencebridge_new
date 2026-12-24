@@ -74,8 +74,15 @@ def admin_audit_logs(
     require_admin(user)
     response.headers["Cache-Control"] = "no-store, private"
     from app.core.commands import AuditEvent
+    from app.safety.models import Report
+    from app.safety.service import involves
 
-    filters = [AuditEvent.event_type == event_type] if event_type else []
+    # Who raised a concern is shown only on the case, where opening it is recorded.
+    # Administrators connected to a case see none of its events.
+    filters = [AuditEvent.event_type != "report.created",
+               AuditEvent.entity_id.not_in(select(Report.id).where(involves(user)))]
+    if event_type:
+        filters.append(AuditEvent.event_type == event_type)
     total = db.scalar(select(func.count(AuditEvent.id)).where(*filters)) or 0
     rows = db.execute(
         select(AuditEvent, User.email, User.display_name)
