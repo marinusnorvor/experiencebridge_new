@@ -171,17 +171,54 @@ export async function loadWorkspace(
     submissions.map(async (sub) => {
       const mentors = requireData(await api.getMentorReviews(sub.id));
       const organizations = requireData(await api.getOrganizationReviews(sub.id));
-      return { sub, mentor: mentors[0], organization: organizations[0] };
+      const reviews = [
+        ...mentors.map((r) => ({
+          current: r.is_current !== false,
+          view: {
+            id: r.id,
+            reviewerType: "mentor" as const,
+            reviewerName: "Your mentor",
+            status: r.decision,
+            feedback: r.participant_feedback ?? "Private feedback not disclosed",
+            reviewedAt: r.created_at,
+            correctionReason: r.correction_reason ?? undefined,
+          },
+        })),
+        ...organizations.map((r) => ({
+          current: r.is_current !== false,
+          view: {
+            id: r.id,
+            reviewerType: "organization" as const,
+            reviewerName: "The organisation",
+            status: r.decision,
+            feedback: r.explanation,
+            reviewedAt: r.created_at,
+            correctionReason: r.correction_reason ?? undefined,
+          },
+        })),
+      ];
+      // Lists arrive newest first, so the first current review of each kind is the one that counts.
+      const current = (type: "mentor" | "organization") =>
+        reviews.find((r) => r.current && r.view.reviewerType === type)?.view;
+      return {
+        sub,
+        mentor: current("mentor"),
+        organization: current("organization"),
+        replaced: reviews.filter((r) => !r.current).map((r) => r.view),
+      };
     })
   );
   const milestones = snapshot.scope.milestones.map((m, index) => {
-    const latest = evidence
+    const versions = evidence
       .filter((e) => e.sub.milestone_index === index)
-      .sort((a, b) => b.sub.revision_no - a.sub.revision_no)[0];
+      .sort((a, b) => b.sub.revision_no - a.sub.revision_no);
+    const sent = versions.find((e) => e.sub.status !== "draft");
+    // A draft left over after acceptance can't be sent, so the accepted version still counts.
+    const latest = sent?.organization?.status === "accepted" ? sent : versions[0];
     const complete =
       latest?.sub.status === "submitted" &&
-      latest?.mentor?.decision === "reviewed" &&
-      latest?.organization?.decision === "accepted";
+      latest?.mentor?.status === "reviewed" &&
+      latest?.organization?.status === "accepted";
     return {
       id: String(index),
       order: index + 1,
@@ -194,7 +231,7 @@ export async function loadWorkspace(
       submissionId: latest?.sub.id,
     };
   });
-  const mapped: MilestoneSubmission[] = evidence.map(({ sub, mentor, organization }) => ({
+  const mapped: MilestoneSubmission[] = evidence.map(({ sub, mentor, organization, replaced }) => ({
     id: sub.id,
     milestoneId: String(sub.milestone_index),
     milestoneTitle: milestones[sub.milestone_index]?.title ?? "Milestone",
@@ -204,26 +241,9 @@ export async function loadWorkspace(
     links: (sub.artifacts ?? []).filter((a) => a.url).map((a) => ({ label: a.label, url: a.url! })),
     status: sub.status,
     submittedAt: sub.submitted_at ?? undefined,
-    mentorReview: mentor
-      ? {
-          id: mentor.id,
-          reviewerType: "mentor",
-          reviewerName: mentor.author_user_id,
-          status: mentor.decision,
-          feedback: mentor.participant_feedback ?? "Private feedback not disclosed",
-          reviewedAt: mentor.created_at,
-        }
-      : undefined,
-    organizationDecision: organization
-      ? {
-          id: organization.id,
-          reviewerType: "organization",
-          reviewerName: organization.reviewer_user_id,
-          status: organization.decision,
-          feedback: organization.explanation,
-          reviewedAt: organization.created_at,
-        }
-      : undefined,
+    mentorReview: mentor,
+    organizationDecision: organization,
+    replacedReviews: replaced,
   }));
   const weeklyHours = computeWeeklyHours(
     snapshot.scope.estimated_minutes,
