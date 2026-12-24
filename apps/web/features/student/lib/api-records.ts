@@ -566,43 +566,67 @@ export async function saveStudentProfile(
   return mapStudentProfileDto(dto);
 }
 
+type ProfilePassport = Pick<StudentPassportDetails, "student" | "assessedSkills" | "selfReportedSkills"> & {
+  projectAssertions: (Pick<PassportProjectAssertion, "id" | "participationId" | "projectTitle" | "organizationName" | "organizationVerified" | "timeframe" | "contributionStatement" | "deliverables"> & {
+    evidenceTiers: Pick<PassportProjectAssertion["evidenceTiers"], "deliverableAccepted">;
+  })[];
+};
+
+function skillLevel(score?: number | null): AssessedSkill["level"] {
+  if (score == null) return "demonstrated";
+  return score >= 4 ? "advanced" : score >= 3 ? "proficient" : "demonstrated";
+}
+
+/** What the dashboard and profile show. Claims about the work come from the server's Passport, never from here. */
 export async function loadStudentPassportAndDecisions(api: PortalApi): Promise<{
-  passport: StudentPassportDetails;
+  passport: ProfilePassport;
   recentDecisions: StudentDecisionAudit[];
   passportSummary: StudentPassportTeaser;
   pendingSubmissionsCount: number;
 }> {
   const me = requireData(await api.getMe());
-  const [applications, partSummaries, profileResult] = await Promise.all([
-    requireData(await api.getMyApplications()),
-    requireData(await api.getMyParticipations()),
-    typeof api.getStudentProfile === "function"
-      ? api.getStudentProfile().catch(() => ({ data: null, error: null, status: 0 }))
-      : Promise.resolve({ data: null, error: null, status: 0 }),
+  const [record, applications, partSummaries, profileResult] = await Promise.all([
+    api.getMyPassport().then(requireData),
+    api.getMyApplications().then(requireData),
+    api.getMyParticipations().then(requireData),
+    api.getStudentProfile().catch(() => ({ data: null })),
   ]);
 
-  const assessedSkills: AssessedSkill[] = [];
-  const projectAssertions: PassportProjectAssertion[] = [];
+  const assessedSkills: AssessedSkill[] = record.entries.flatMap((entry) =>
+    entry.deliverables.filter((work) => work.provenance.includes("mentor_reviewed")).flatMap((work) =>
+      (work.mentor_review?.observations ?? []).map((item) => ({
+        id: `${work.mentor_review!.review_id}-${item.criterion_text}`,
+        name: item.criterion_text,
+        level: skillLevel(item.score),
+        assessedByMentor: work.mentor_review!.mentor_name,
+        projectOrigin: entry.project_title,
+        assessedAt: work.mentor_review!.reviewed_at.slice(0, 10),
+      }))));
+
+  const projectAssertions = record.entries.map((entry) => ({
+    id: entry.participation_id,
+    participationId: entry.participation_id,
+    projectTitle: entry.project_title,
+    organizationName: entry.organization_name,
+    organizationVerified: entry.organization_verified,
+    timeframe: `${entry.started_at.slice(0, 10)} – ${entry.completed_at?.slice(0, 10) ?? "not finished"}`,
+    contributionStatement: entry.deliverables.at(-1)?.contribution_statement ?? "No work submitted yet.",
+    deliverables: entry.deliverables.map((work) => work.milestone_title),
+    evidenceTiers: { deliverableAccepted: entry.deliverables.some((work) => work.provenance.includes("organization_accepted")) },
+  }));
+
   const recentDecisions: StudentDecisionAudit[] = [];
-  let mentorObservationsCount = 0;
   let pendingSubmissionsCount = 0;
 
   for (const partItem of partSummaries) {
     const part = requireData(await api.getParticipation(partItem.id));
     const snapshot = termsSnapshot(part.agreed_terms);
     const submissions = requireData(await api.getSubmissions(part.id));
-    const sortedSubs = [...submissions].sort((a, b) => b.revision_no - a.revision_no);
-    const latestSubmitted = sortedSubs.find((s) => s.status !== "draft") ?? sortedSubs[0];
 
-    let latestMentorReview: PassportProjectAssertion["mentorReview"] = null;
-    let latestOrgDecision: PassportProjectAssertion["organizationDecision"] = null;
-    let hasMentorReviewed = false;
-    let hasDeliverableAccepted = false;
-
-    for (const sub of sortedSubs) {
+    for (const sub of submissions) {
       const [mentorReviews, orgReviews] = await Promise.all([
-        requireData(await api.getMentorReviews(sub.id)),
-        requireData(await api.getOrganizationReviews(sub.id)),
+        api.getMentorReviews(sub.id).then(requireData),
+        api.getOrganizationReviews(sub.id).then(requireData),
       ]);
       if (
         sub.status === "draft" ||
@@ -612,36 +636,6 @@ export async function loadStudentPassportAndDecisions(api: PortalApi): Promise<{
         pendingSubmissionsCount += 1;
       }
       for (const mr of mentorReviews) {
-        const obs = mr.observations ?? [];
-        mentorObservationsCount += obs.length;
-        if (mr.decision === "reviewed") {
-          hasMentorReviewed = true;
-          for (const item of obs) {
-            const legacy = item as typeof item & { criterion?: string; rating?: string };
-            const criterionName = item.criterion_text || legacy.criterion || "Competency";
-            const level: AssessedSkill["level"] =
-              item.score != null
-                ? item.score >= 4
-                  ? "advanced"
-                  : item.score >= 3
-                    ? "proficient"
-                    : "demonstrated"
-                : legacy.rating === "strong"
-                  ? "advanced"
-                  : legacy.rating === "demonstrated"
-                    ? "proficient"
-                    : "demonstrated";
-            assessedSkills.push({
-              id: `${mr.id}-${criterionName}`,
-              name: criterionName,
-              level,
-              assessedByMentor: "Your mentor",
-              projectOrigin: snapshot.title,
-              assessedAt: mr.created_at.slice(0, 10),
-            });
-          }
-        }
-        const mentorFeedback = mr.participant_feedback ?? mr.manager_summary ?? "";
         recentDecisions.push({
           id: mr.id,
           authorType: "mentor",
@@ -651,28 +645,11 @@ export async function loadStudentPassportAndDecisions(api: PortalApi): Promise<{
             mr.decision === "reviewed"
               ? "Mentor review"
               : `Mentor review: ${mr.decision}`,
-          excerpt: mentorFeedback,
+          excerpt: mr.participant_feedback ?? "",
           createdAt: mr.created_at.slice(0, 10),
         });
-        if (!latestMentorReview) {
-          latestMentorReview = {
-            reviewerName: "Your mentor",
-            reviewerTitle: "Mentor",
-            reviewedAt: mr.created_at.slice(0, 10),
-            feedbackExcerpt: mentorFeedback,
-            rubricCriteriaObserved: obs.map((o) => {
-              const legacy = o as typeof o & { criterion?: string; rating?: string };
-              const cName = o.criterion_text || legacy.criterion || "Competency";
-              const cScore = o.score != null ? `${o.score}/5` : legacy.rating ?? "observed";
-              return `${cName} (${cScore})`;
-            }),
-          };
-        }
       }
       for (const or of orgReviews) {
-        if (or.decision === "accepted") {
-          hasDeliverableAccepted = true;
-        }
         recentDecisions.push({
           id: or.id,
           authorType: "organization",
@@ -685,50 +662,12 @@ export async function loadStudentPassportAndDecisions(api: PortalApi): Promise<{
           excerpt: or.explanation,
           createdAt: or.created_at.slice(0, 10),
         });
-        if (!latestOrgDecision) {
-          latestOrgDecision = {
-            reviewerName: "The organisation",
-            decision: or.decision === "accepted" ? "accepted" : "revision_requested",
-            decidedAt: or.created_at.slice(0, 10),
-            formalStatement: or.explanation,
-          };
-        }
       }
     }
 
-    if (part.status === "active" && sortedSubs.length === 0) {
+    if (part.status === "active" && submissions.length === 0) {
       pendingSubmissionsCount += snapshot.scope.milestones.length || 1;
     }
-
-    const evidenceLinks = sortedSubs
-      .flatMap((s) => s.artifacts ?? [])
-      .filter((a) => Boolean(a.url))
-      .map((a) => ({ label: a.label, url: a.url! }));
-
-    projectAssertions.push({
-      id: part.id,
-      projectId: part.project_id,
-      participationId: part.id,
-      projectTitle: snapshot.title,
-      organizationName: "Organisation",
-      // A project can't be published unless its organisation is verified.
-      organizationVerified: true,
-      timeframe: `${snapshot.scope.start_on} – ${snapshot.scope.due_on}`,
-      contributionStatement:
-        latestSubmitted?.contribution_statement ?? "No deliverable submission recorded yet.",
-      deliverables: snapshot.scope.milestones.map((m) => m.title),
-      evidenceLinks,
-      evidenceTiers: {
-        identityChecked: me.account_status === "active",
-        workSubmitted: sortedSubs.some((s) => s.status !== "draft"),
-        mentorReviewed: hasMentorReviewed,
-        deliverableAccepted: hasDeliverableAccepted,
-      },
-      mentorReview: latestMentorReview,
-      organizationDecision: latestOrgDecision,
-      disputeState: "none",
-      assertionHash: part.terms_acceptance.terms_hash,
-    });
   }
 
   const seenSkills = new Set<string>();
@@ -766,28 +705,23 @@ export async function loadStudentPassportAndDecisions(api: PortalApi): Promise<{
     }
   }
 
-  const nowIso = new Date().toISOString().slice(0, 10);
-  const passport: StudentPassportDetails = {
+  const passport: ProfilePassport = {
     student: {
       id: me.id,
       displayName: profileResult.data?.display_name ?? me.display_name ?? "Student",
       email: me.email ?? "",
       isSyntheticDemo: false,
     },
-    overallAssertionHash:
-      projectAssertions[0]?.assertionHash ?? "No cryptographic assertion issued yet",
-    issuedAt: partSummaries[0]?.created_at?.slice(0, 10) ?? nowIso,
-    lastUpdated: nowIso,
     assessedSkills,
     selfReportedSkills,
     projectAssertions,
-    isSyntheticDemo: false,
   };
 
   const passportSummary: StudentPassportTeaser = {
     verifiedClaimsCount: assessedSkills.length,
     completedProjectsCount: partSummaries.filter((p) => p.status === "completed").length,
-    mentorObservationsCount,
+    mentorObservationsCount: record.entries.flatMap((entry) => entry.deliverables)
+      .reduce((total, work) => total + (work.mentor_review?.observations.length ?? 0), 0),
   };
 
   return { passport, recentDecisions, passportSummary, pendingSubmissionsCount };
