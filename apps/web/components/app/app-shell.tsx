@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { DropdownMenu as M } from "radix-ui";
-import { Check, ChevronDown, GraduationCap, LogOut, MoreHorizontal, Building2, UserRound, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, GraduationCap, LogOut, MoreHorizontal, Pencil, Building2, UserRound, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/components/layouts/auth-provider";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils/cn";
 import { adminHref, useAdminBase } from "./admin-base";
 import { PORTAL_HOME, PORTAL_LABEL, portalNav, type NavItem, type Portal } from "./portal-nav";
 import { Logo } from "./logo";
+import { DisplayNameDialog } from "./display-name-dialog";
 import { FeedbackButton } from "./feedback-button";
 
 const PORTAL_ICON = { student: UserRound, organization: Building2, mentor: GraduationCap, admin: ShieldCheck } as const;
@@ -114,7 +115,9 @@ export function AccountMenu({ portal }: { portal?: Portal }) {
   const router = useRouter();
   const contexts = (user?.effective_contexts ?? []) as string[];
   const available = (["student", "organization", "mentor", "admin"] as const).filter((p) => p === "student" || contexts.includes(p));
+  const [renaming, setRenaming] = useState(false);
   return (
+    <>
     <M.Root>
       <M.Trigger className="flex h-9 items-center gap-2 rounded-full border border-line bg-surface pl-1 pr-2.5 text-sm text-ink-900 hover:border-line-strong data-[state=open]:border-brand-600/40" aria-label="Account and workspaces">
         <span className="grid size-7 place-items-center rounded-full bg-ink-900 text-[11px] font-semibold text-white">{initials(user?.display_name)}</span>
@@ -150,11 +153,16 @@ export function AccountMenu({ portal }: { portal?: Portal }) {
             </M.Item>
           )}
           <M.Separator className="my-1 h-px bg-line" />
+          <M.Item onSelect={() => setRenaming(true)} className="flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-sm text-ink-700 outline-none data-[highlighted]:bg-canvas data-[highlighted]:text-ink-900">
+            <Pencil className="size-4 text-ink-400" aria-hidden />Change your name
+          </M.Item>
           <M.Item onSelect={async () => { await logout(); router.push("/sign-in"); }} className="flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-sm text-ink-700 outline-none data-[highlighted]:bg-danger-bg data-[highlighted]:text-danger-text">
             <LogOut className="size-4" aria-hidden />Sign out
           </M.Item>
         </M.Content>
       </M.Portal>
     </M.Root>
+    <DisplayNameDialog open={renaming} onOpenChange={setRenaming} />
+    </>
   );
 }

@@ -1,8 +1,6 @@
 """Opt-in staging schema checks. Each synthetic write is rolled back, never table-wide cleaned."""
 from datetime import datetime, timedelta, timezone
-import os
 import uuid
-from urllib.parse import urlsplit
 
 import pytest
 from sqlalchemy import create_engine, insert, select
@@ -16,16 +14,11 @@ from app.identity.password_models import AuthCsrfContext, AuthRateLimit, AuthSes
 from app.identity.password_security import hash_password, new_token, token_digest
 from app.identity.auth_repository import check_csrf_context, consume_action_token, create_session, increment_rate_limit, issue_action_token, issue_csrf_context, resolve_session, revoke_user_sessions
 from app.identity.auth_accounts import authenticate, register_account, reset_password, verify_email
+from app.tests.database_guard import database_url
 
 
 def test_staging_auth_schema_transactionally():
-    url = os.environ.get("EB_AUTH_STAGING_TEST_URL")
-    expected_endpoint = os.environ.get("EB_AUTH_STAGING_ENDPOINT")
-    if not url or not expected_endpoint:
-        pytest.skip("Explicit verified staging connection not provided")
-    host = urlsplit(url).hostname or ""
-    if not host.startswith(expected_endpoint + "-pooler.") or not host.endswith(".aws.neon.tech") or expected_endpoint != "ep-ancient-truth-zavsgzpz":
-        pytest.fail("Refusing a connection other than the explicitly verified staging pooled endpoint")
+    url = database_url()
     engine = create_engine(normalize_sqlalchemy_postgres_url(url), poolclass=NullPool, hide_parameters=True)
     now = datetime.now(timezone.utc)
     user_id = uuid.uuid4()

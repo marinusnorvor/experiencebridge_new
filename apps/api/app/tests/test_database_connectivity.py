@@ -11,6 +11,7 @@ from app.core.config import Settings
 from app.database.connectivity import verify_database_connectivity
 from app.database.migrations import get_migration_settings
 from app.database.session import build_engine_options, get_db
+from app.tests.database_guard import database_url
 
 VALID_DEV_POOLER_URL = (
     "postgresql://experiencebridge_development:superSecretPass123"
@@ -146,14 +147,10 @@ def test_get_db_dependency_closes_and_rolls_back_on_error(
 
 def test_live_neon_staging_read_only_connectivity() -> None:
     """Only inspect the explicitly verified staging endpoint, in read-only mode."""
-    import os
-    from urllib.parse import urlsplit
     from sqlalchemy import create_engine, text
     from app.core.config import normalize_sqlalchemy_postgres_url
 
-    url = os.environ.get("EB_AUTH_STAGING_TEST_URL", "")
-    if not ((urlsplit(url).hostname or "").startswith("ep-ancient-truth-zavsgzpz-pooler.") and (urlsplit(url).hostname or "").endswith(".aws.neon.tech")):
-        pytest.fail("A verified Neon staging pooled connection is required")
+    url = database_url()
     engine = create_engine(normalize_sqlalchemy_postgres_url(url), poolclass=NullPool, hide_parameters=True)
     try:
         with engine.connect() as connection:

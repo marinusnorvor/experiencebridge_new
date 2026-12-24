@@ -24,19 +24,26 @@ from app.assessments.schemas import (
     SubmissionPatch,
     SubmissionRead,
 )
-from app.core.commands import audit, ensure_utc, execute, fail, precondition
+from app.assessments.service import (
+    current_review,
+    latest_sent_revision,
+    require_latest_revision,
+    require_mentor_reviewed,
+    require_not_accepted,
+    require_not_ended,
+)
+from app.core.commands import audit, execute, fail, precondition
 from app.database.session import get_db
 from app.identity.dependencies import get_current_user
 from app.identity.models import User
 from app.mentorship.models import MentorAssignment
 from app.projects.models import Project
-from app.projects.router import (
+from app.core.access import (
     command_response,
     demonstration_environment,
     headers,
     membership,
     read_record,
-    require_manager,
     require_member,
     serialize,
 )
@@ -71,6 +78,40 @@ def require_workspace(db: Session, part: Participation, user: User) -> tuple[Pro
     if not (is_student or is_mentor or is_manager or is_reviewer or is_owner):
         fail("NOT_FOUND", "Submission unavailable.", 404)
     return project, assignment
+
+
+def require_accepted_mentor(db: Session, part: Participation, user: User) -> MentorAssignment:
+    assignment = db.scalar(
+        select(MentorAssignment).where(
+            MentorAssignment.participation_id == part.id,
+            MentorAssignment.status == "accepted",
+        )
+    )
+    if not assignment or assignment.mentor_user_id != user.id:
+        fail("FORBIDDEN", "Only the accepted mentor for this participation can submit mentor reviews.", 403)
+    from app.mentorship.router import require_eligible_mentor
+    require_eligible_mentor(db, read_record(db, Project, part.project_id), part.student_user_id, user.id)
+    return assignment
+
+
+def require_assigned_reviewer(db: Session, part: Participation, user: User) -> Project:
+    project = read_record(db, Project, part.project_id)
+    require_member(db, project.organization_id, user, ["owner", "project_manager", "reviewer"])
+    if project.org_reviewer_user_id != user.id:
+        fail("FORBIDDEN", "Only the assigned organization reviewer can review deliverables.", 403)
+    return project
+
+
+def lock_submission(db: Session, submission_id: UUID) -> tuple[Submission, Participation]:
+    """Participation first, so sending a new version and reviewing an old one can't overlap."""
+    participation_id = read_record(db, Submission, submission_id).participation_id
+    part = read_record(db, Participation, participation_id, lock=True)
+    return read_record(db, Submission, submission_id, lock=True), part
+
+
+def serialize_reviews(reviews) -> list[dict]:
+    replaced = {r.supersedes_review_id for r in reviews}
+    return [{**serialize(r), "is_current": r.id not in replaced} for r in reviews]
 
 
 # ==================== SUBMISSIONS ====================
@@ -110,6 +151,9 @@ def create_submission(
         if body.milestone_index < 0 or body.milestone_index >= len(milestones):
             fail("VALIDATION_ERROR", f"Invalid milestone index {body.milestone_index}.", 422)
 
+        previous = latest_sent_revision(db, part.id, body.milestone_index)
+        require_not_accepted(db, previous)
+
         existing_draft = db.scalar(
             select(Submission).where(
                 Submission.participation_id == part.id,
@@ -135,6 +179,7 @@ def create_submission(
             summary=body.summary,
             contribution_statement=body.contribution_statement,
             status="draft",
+            supersedes_submission_id=previous.id if previous else None,
         )
         db.add(submission)
         db.flush()
@@ -268,10 +313,13 @@ def submit_submission(
             fail("FORBIDDEN", "Only the author can submit.", 403)
 
     def action():
-        sub = read_record(db, Submission, submission_id, lock=True)
+        sub, part = lock_submission(db, submission_id)
         precondition(request, sub)
         if sub.status != "draft":
             fail("INVALID_STATE", "Only draft submissions can be submitted.")
+        if part.status != "active":
+            fail("INVALID_STATE", "Work can only be sent while your participation is active.")
+        require_not_accepted(db, latest_sent_revision(db, part.id, sub.milestone_index))
         artifact_count = db.scalar(select(func.count(Artifact.id)).where(Artifact.submission_id == sub.id)) or 0
         if artifact_count == 0:
             fail("VALIDATION_ERROR", "Submission must include at least one external artifact or text excerpt.", 422)
@@ -301,30 +349,19 @@ def create_mentor_review(
 ):
     def authorize():
         sub = read_record(db, Submission, submission_id)
-        part = read_record(db, Participation, sub.participation_id)
-        assignment = db.scalar(
-            select(MentorAssignment).where(
-                MentorAssignment.participation_id == part.id,
-                MentorAssignment.status == "accepted",
-            )
-        )
-        if not assignment or assignment.mentor_user_id != user.id:
-            fail("FORBIDDEN", "Only the accepted mentor for this participation can submit mentor reviews.", 403)
-        from app.mentorship.router import require_eligible_mentor
-        require_eligible_mentor(db, read_record(db, Project, part.project_id), part.student_user_id, user.id)
+        require_accepted_mentor(db, read_record(db, Participation, sub.participation_id), user)
 
     def action():
-        sub = read_record(db, Submission, submission_id, lock=True)
-        part = read_record(db, Participation, sub.participation_id)
-        assignment = db.scalar(
-            select(MentorAssignment).where(
-                MentorAssignment.participation_id == part.id,
-                MentorAssignment.status == "accepted",
-            )
-        )
+        sub, part = lock_submission(db, submission_id)
+        assignment = require_accepted_mentor(db, part, user)
+        require_not_ended(part)
+        require_latest_revision(db, sub)
         precondition(request, sub)
         if sub.status not in {"submitted", "revision_requested"}:
             fail("INVALID_STATE", f"Cannot review a submission in status {sub.status}.")
+        existing = current_review(db, MentorReview, sub.id)
+        if existing and existing.author_user_id == user.id:
+            fail("INVALID_STATE", "You've already reviewed this version. Correct your review instead.")
 
         review = MentorReview(
             submission_id=sub.id,
@@ -361,12 +398,14 @@ def list_mentor_reviews(submission_id: UUID, response: Response, db: DB, user: A
     response.headers["Cache-Control"] = "no-store, private"
     reviews = db.scalars(select(MentorReview).where(MentorReview.submission_id == submission_id).order_by(MentorReview.created_at.desc())).all()
 
-    items = []
-    for r in reviews:
-        data = serialize(r)
-        if not is_student_or_author:
-            data["participant_feedback"] = None  # Redacted from manager/reviewer
-        items.append(data)
+    items = serialize_reviews(reviews)
+    if not is_student_or_author:
+        for data in items:
+            # Written for the student, so redacted from manager/reviewer.
+            data["participant_feedback"] = data["correction_reason"] = None
+    if part.student_user_id == user.id:
+        for data in items:
+            data["manager_summary"] = None  # Written for the organisation.
     return {"items": items, "next_offset": None}
 
 
@@ -381,25 +420,19 @@ def create_organization_review(
 ):
     def authorize():
         sub = read_record(db, Submission, submission_id)
-        part = read_record(db, Participation, sub.participation_id)
-        project = read_record(db, Project, part.project_id)
-        require_member(db, project.organization_id, user, ["owner", "project_manager", "reviewer"])
-        if project.org_reviewer_user_id != user.id:
-            fail("FORBIDDEN", "Only the assigned organization reviewer can review deliverables.", 403)
+        require_assigned_reviewer(db, read_record(db, Participation, sub.participation_id), user)
 
     def action():
-        sub = read_record(db, Submission, submission_id, lock=True)
-        part = read_record(db, Participation, sub.participation_id)
+        sub, part = lock_submission(db, submission_id)
         project = read_record(db, Project, part.project_id)
+        require_not_ended(part)
+        require_latest_revision(db, sub)
         precondition(request, sub)
         if sub.status not in {"submitted", "revision_requested"}:
             fail("INVALID_STATE", f"Cannot review a submission in status {sub.status}.")
 
         if body.decision == "accepted":
-            # Organization acceptance requires an existing current mentor decision on the same revision
-            mentor_rev = db.scalar(select(MentorReview).where(MentorReview.submission_id == sub.id))
-            if not mentor_rev:
-                fail("INVALID_STATE", "Deliverable acceptance requires a prior mentor review on this submission.")
+            require_mentor_reviewed(db, sub)
 
         review = OrganizationReview(
             submission_id=sub.id,
@@ -412,6 +445,8 @@ def create_organization_review(
         db.add(review)
         if body.decision == "revisions_requested":
             sub.status = "revision_requested"
+        elif body.decision == "accepted":
+            sub.status = "submitted"  # Clears an earlier revision request on this version.
         sub.row_version += 1
         db.flush()
         audit(db, user, request, "organization_review.recorded", review, decision=body.decision)
@@ -431,4 +466,4 @@ def list_organization_reviews(submission_id: UUID, response: Response, db: DB, u
 
     response.headers["Cache-Control"] = "no-store, private"
     reviews = db.scalars(select(OrganizationReview).where(OrganizationReview.submission_id == submission_id).order_by(OrganizationReview.created_at.desc())).all()
-    return {"items": [serialize(r) for r in reviews], "next_offset": None}
+    return {"items": serialize_reviews(reviews), "next_offset": None}

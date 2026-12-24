@@ -3,6 +3,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { NextStepHint } from "@/components/ui/primitives";
 import { usePortalApi } from "@/lib/api/portal-api";
 import { useState } from "react";
+import type { OrganizationRead } from "@experiencebridge/api-client";
 import { useOrganizationDemo } from "../hooks/organization-demo-context";
 import { useDemoAction } from "../hooks/use-demo-action";
 import { useUnsavedChanges } from "../hooks/use-unsaved-changes";
@@ -52,7 +53,7 @@ function LiveSettings() {
   return <PortalPage title="Organisation profile" description="This is how students see your organisation on every project you post.">
     {error && <p role="alert" className={s.feedback}>{error}</p>}
     <section className={s.card}>{organization ? <>
-      <h2>{organization.display_name}</h2><p>{organization.description}</p>
+      <EditableProfile key={organization.id} organization={organization} />
       <p className="my-3"><StatusBadge status={organization.verification_status} /></p>
       {organization.verification_status === "draft" && <NextStepHint waitingOn="You" detail="Submit your organisation for verification. You can draft projects meanwhile, but only verified organisations can publish them." />}
       {organization.verification_status === "submitted" && <NextStepHint waitingOn="ExperienceBridge review" detail="usually within 48 hours. You can draft projects while you wait." />}
@@ -70,4 +71,62 @@ function LiveSettings() {
       <Button primary type="submit" disabled={busy}>{busy ? "Saving..." : "Create organisation"}</Button>
     </form>}</section>
   </PortalPage>;
+}
+
+function EditableProfile({ organization }: { organization: OrganizationRead }) {
+  const { refetch, announce } = useOrganizationDemo();
+  const { getApi } = usePortalApi();
+  const [draft, setDraft] = useState<{ name: string; description: string }>();
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const dirty = !!draft && (draft.name.trim() !== organization.display_name || draft.description.trim() !== organization.description);
+  const reverify = !!draft && organization.verification_status === "verified" && draft.name.trim() !== organization.display_name;
+  useUnsavedChanges(dirty);
+
+  async function save() {
+    if (!draft || busy) return;
+    setBusy(true); setError("");
+    try {
+      const api = await getApi();
+      const result = await api.updateOrganization(organization.id, { display_name: draft.name, description: draft.description }, organization.row_version);
+      if (!result.data) {
+        // Load the newer version but keep what was typed, so it can be checked and saved again.
+        if (result.status === 412) await refetch();
+        throw new Error(result.status === 404 ? "Only an owner of this organisation can edit its profile." : result.error ?? "Your changes didn't save. Try again.");
+      }
+      setDraft(undefined);
+      announce(reverify ? "Profile saved. Your new name has been sent for verification." : "Profile saved.");
+      await refetch();
+    } catch (e) { setError(e instanceof Error ? e.message : "Your changes didn't save. Try again."); }
+    finally { setBusy(false); setConfirm(false); }
+  }
+
+  if (!draft) return <>
+    <h2>{organization.display_name}</h2><p className={s.text}>{organization.description}</p>
+    <Button onClick={() => { setError(""); setDraft({ name: organization.display_name, description: organization.description }); }}>Edit profile</Button>
+  </>;
+
+  return <form className={s.stack} onSubmit={(event) => { event.preventDefault(); if (reverify) setConfirm(true); else void save(); }}>
+    <h2>Edit profile</h2>
+    <Field label="Organisation name" hint={reverify ? "Saving a new name sends your organisation for verification again." : undefined}>
+      {(props) => <input {...props} autoFocus required minLength={2} maxLength={160} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />}
+    </Field>
+    <Field label="Description">{(props) => <textarea {...props} required rows={5} minLength={10} maxLength={5000} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />}</Field>
+    {error && <p role="alert" className={s.feedback} data-error="true">{error}</p>}
+    <div className={s.actions}>
+      <Button disabled={busy} onClick={() => setDraft(undefined)}>Discard changes</Button>
+      <Button primary type="submit" disabled={busy || !dirty}>{busy ? "Saving…" : "Save changes"}</Button>
+    </div>
+    {confirm && <Modal title="Rename and verify again?" onClose={() => { if (!busy) setConfirm(false); }}>
+      <div className={s.stack}>
+        <p>Verification confirms who you are, so ExperienceBridge has to check the new name.</p>
+        <p>Until then, students won&rsquo;t find your open projects and you can&rsquo;t submit new ones for review. Work already under way carries on.</p>
+        <div className={s.actions}>
+          <Button disabled={busy} onClick={() => setConfirm(false)}>Go back</Button>
+          <Button primary disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save new name"}</Button>
+        </div>
+      </div>
+    </Modal>}
+  </form>;
 }

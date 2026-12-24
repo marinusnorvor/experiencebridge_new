@@ -3,8 +3,9 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import type { ProjectRead, TermsRead } from "@experiencebridge/api-client";
-import { usePortalResource } from "@/lib/api/use-portal-resource";
-import { useVisibleRefresh } from "@/lib/api/use-visible-refresh";
+import { useQuery } from "@tanstack/react-query";
+import { usePortalApi } from "@/lib/api/portal-api";
+import { liveQueryOptions, queryKeys } from "@/lib/api/live-queries";
 import { loadOpportunities } from "../lib/api-records";
 import type { StudentApplicationDetails } from "../lib/types";
 import { Banknote, BadgeCheck, CalendarDays, Clock, FolderSearch, Search, Users } from "lucide-react";
@@ -42,8 +43,15 @@ export function StudentOpportunities({
   onApply: (projectId: string) => void;
   basePath?: string;
 }) {
-  const live = usePortalResource(loadOpportunities, !suppliedOpportunities);
-  useVisibleRefresh(live.reload, !suppliedOpportunities);
+  // Polls while visible so newly approved projects appear within seconds (and withdrawn ones disappear).
+  const { getApi, isSignedIn } = usePortalApi();
+  const query = useQuery({
+    queryKey: queryKeys.studentOpenProjects,
+    enabled: !suppliedOpportunities && isSignedIn,
+    ...liveQueryOptions,
+    queryFn: async () => loadOpportunities(await getApi()),
+  });
+  const live = { data: query.data, error: query.error && !query.data ? query.error.message : "", loading: query.isPending, reload: () => query.refetch() };
   const opportunities: Record<string, OpportunityRecord> = useMemo(
     () => suppliedOpportunities ?? live.data?.opportunities ?? {},
     [suppliedOpportunities, live.data]

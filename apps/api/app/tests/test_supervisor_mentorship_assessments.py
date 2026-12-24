@@ -216,6 +216,38 @@ def test_full_mentorship_submission_review_and_completion_lifecycle(workflow, sc
     assert m_rev.status_code == 201, m_rev.text
     assert m_rev.json()["decision"] == "reviewed"
 
+    # The mentor's note to the organisation never reaches the student.
+    reviews_url = f'/api/v1/submissions/{submission["id"]}/mentor-reviews'
+    actor(client, actors, "student")
+    assert client.get(reviews_url).json()["items"][0]["manager_summary"] is None
+    actor(client, actors, "owner")
+    assert client.get(reviews_url).json()["items"][0]["manager_summary"]
+
+    if scenario == "newer_revision":
+        # Once a newer version is sent, the old one can't be accepted and doesn't count towards completion.
+        actor(client, actors, "student")
+        part = client.get(f'/api/v1/participations/{part["id"]}').json()
+        revision = post(client, f'/participations/{part["id"]}/submissions', {
+            "milestone_index": 0, "summary": "Synthetic new revision of the deliverable.",
+            "contribution_statement": "Synthetic new work not independently reviewed yet.",
+        }, part["row_version"]).json()
+        assert revision["revision_no"] == 2
+        assert post(client, f'/submissions/{revision["id"]}/external-artifacts',
+            {"kind": "external_url", "label": "Updated preview", "url": "https://example.com/demo-preview-2"}).status_code == 201
+        assert post(client, f'/submissions/{revision["id"]}/submit', {}, revision["row_version"]).status_code == 200
+        actor(client, actors, "owner")
+        old = post(client, f'/submissions/{submission["id"]}/organization-reviews',
+            {"decision": "accepted", "explanation": "Synthetic acceptance of the old version."}, 1)
+        assert old.status_code == 409
+        assert old.json()["error"]["code"] == "OUTDATED_REVISION"
+        actor(client, actors, "student")
+        blocked = post(client, f'/participations/{part["id"]}/mark-ready-for-review', {
+            "requested_outcome": "completed", "explanation": "Synthetic completion with an unreviewed revision.",
+        }, part["row_version"])
+        assert blocked.status_code == 409
+        assert blocked.json()["error"]["code"] == "COMPLETION_BLOCKED"
+        return
+
     # 10. Organization reviewer reviews and accepts deliverable
     actor(client, actors, "owner")
     sub_refreshed = client.get(f'/api/v1/submissions/{submission["id"]}').json()
@@ -236,19 +268,6 @@ def test_full_mentorship_submission_review_and_completion_lifecycle(workflow, sc
     # 11. Student marks ready for review
     actor(client, actors, "student")
     part = client.get(f'/api/v1/participations/{part["id"]}').json()
-    if scenario == "newer_revision":
-        revision = post(client, f'/participations/{part["id"]}/submissions', {
-            "milestone_index": 0, "summary": "Synthetic new unfinished revision of deliverable.",
-            "contribution_statement": "Synthetic new work not independently reviewed yet.",
-        }, part["row_version"])
-        assert revision.status_code == 201
-        assert revision.json()["revision_no"] == 2
-        blocked = post(client, f'/participations/{part["id"]}/mark-ready-for-review', {
-            "requested_outcome": "completed", "explanation": "Synthetic completion with an unfinished revision.",
-        }, part["row_version"])
-        assert blocked.status_code == 409
-        assert blocked.json()["error"]["code"] == "COMPLETION_BLOCKED"
-        return
     ready = post(
         client,
         f'/participations/{part["id"]}/mark-ready-for-review',

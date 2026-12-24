@@ -1,4 +1,4 @@
-"""Start the local API with development-only Neon credentials."""
+"""Start the local API against a local Postgres or the Neon development branch, never anything else."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from urllib.parse import unquote, urlsplit
 API_DIR = Path(__file__).resolve().parent
 ENV_FILE = API_DIR / ".env.development.local"
 EXPECTED_ROLE = "experiencebridge_development"
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 ALLOWED_SCHEMES = {"postgres", "postgresql", "postgresql+psycopg"}
 
 
@@ -42,8 +43,13 @@ def read_environment(env_file: Path = ENV_FILE) -> dict[str, str]:
 
     database_url = values.get("DATABASE_URL", "")
     parsed = urlsplit(database_url)
+    if parsed.scheme.lower() not in ALLOWED_SCHEMES:
+        raise SystemExit("Local API startup requires a PostgreSQL DATABASE_URL.")
+    if parsed.hostname in LOCAL_HOSTS:
+        return values
+
     role = unquote(parsed.username or "")
-    if parsed.scheme.lower() not in ALLOWED_SCHEMES or role != EXPECTED_ROLE:
+    if role != EXPECTED_ROLE:
         raise SystemExit("Local API startup requires the development-only database role.")
     if not parsed.hostname or "-pooler." not in parsed.hostname:
         raise SystemExit("Local API startup requires the pooled development endpoint.")

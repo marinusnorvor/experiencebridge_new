@@ -1,5 +1,5 @@
 /** Local presentation model only. Not API DTOs, identity, or an authorization contract. */
-export type ProjectStatus = "Draft" | "Needs revision" | "In review" | "Published" | "Recruiting" | "Active" | "Completed" | "Closed";
+export type ProjectStatus = "Draft" | "Needs revision" | "In review" | "Published" | "Recruiting" | "Applications closed" | "Active" | "Completed" | "Cancelled" | "Closed";
 export interface Brief {
   title: string; problem: string; audience: string; outcome: string;
   skills: string; difficulty: string; seats: number; hours: number; eligibility: string;
@@ -21,11 +21,11 @@ export interface DemoApplication {
 export interface DemoMentor { id: string; name: string; skills: string; availability: string; eligible: boolean }
 export interface DemoInvitation { id: string; projectId: string; mentorId: string; status: "Pending" | "Accepted" | "Declined" | "Expired"; context: string }
 export interface DemoSubmission {
-  rowVersion?: number;
+  rowVersion?: number; participationId?: string;
   id: string; projectId: string; title: string; student: string; criteria: string[];
   versions: { version: number; date: string; note: string; content: string }[];
   status: "Awaiting review" | "Accepted" | "Changes requested" | "Rejected";
-  reviews: { version: number; decision: "Accepted" | "Changes requested" | "Rejected"; rationale: string; criteria: boolean[]; actor: string; at: string }[];
+  reviews: { version: number; decision: "Accepted" | "Changes requested" | "Rejected"; rationale: string; criteria: boolean[]; actor: string; at: string; replaced?: boolean; correctionReason?: string }[];
   sharedMentorNote: string;
 }
 export interface DemoMessage { id: string; projectId: string; author: string; body: string; at: string; read: boolean }

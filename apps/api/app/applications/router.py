@@ -5,7 +5,6 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
-from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -33,13 +32,15 @@ from app.core.commands import audit, ensure_utc, execute, fail, precondition
 from app.database.session import get_db
 from app.identity.dependencies import get_current_user
 from app.identity.models import User
+from app.organizations.models import Organization
 from app.projects.models import Project, TermsVersion
-from app.projects.router import (
+from app.core.access import (
     command_response,
     demonstration_environment,
     headers,
     membership,
     read_record,
+    refuse_if_on_hold,
     require_manager,
     require_member,
     serialize,
@@ -131,7 +132,16 @@ def submit_application(
     user: Actor,
 ):
     def action():
-        project = read_record(db, Project, project_id)
+        # Locked so an application can't slip in while the project is paused, closed or cancelled.
+        project = read_record(db, Project, project_id, lock=True)
+        refuse_if_on_hold(project)
+        # Checked before the version so the student is told why, not just to refresh.
+        if project.status == "closed_to_applications":
+            fail("INVALID_STATE", "This project is closed to new applications.")
+        if project.status == "cancelled":
+            fail("INVALID_STATE", "This project was cancelled and isn't taking applications.")
+        if read_record(db, Organization, project.organization_id).verification_status != "verified":
+            fail("INVALID_STATE", "This organisation is being checked again, so it can't take applications right now.")
         precondition(request, project)
         if project.status != "open":
             fail("INVALID_STATE", "Applications can only be submitted to open projects.")
@@ -355,6 +365,7 @@ def create_offer(
     def action():
         app = read_record(db, Application, application_id, lock=True)
         project = read_record(db, Project, app.project_id, lock=True)
+        refuse_if_on_hold(project)
         precondition(request, app)
         if project.status not in {"open", "closed_to_applications"}:
             fail("INVALID_STATE", "Offers can only be issued for open projects.")
@@ -528,6 +539,9 @@ def accept_offer(
             fail("VALIDATION_ERROR", "Consent statement version mismatch.", 422)
 
         project = read_record(db, Project, offer.project_id, lock=True)
+        refuse_if_on_hold(project)
+        if project.status not in {"open", "closed_to_applications"}:
+            fail("INVALID_STATE", "This project is no longer taking on students.")
         active_parts, _ = check_capacity(db, project)
         if active_parts >= project.capacity:
             fail("CAPACITY_EXCEEDED", "Project capacity exceeded.")

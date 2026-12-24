@@ -1,10 +1,7 @@
 """Concurrent synthetic registration; cleanup is restricted to the generated identity."""
 from concurrent.futures import ThreadPoolExecutor
-import os
-from urllib.parse import urlsplit
 import uuid
 
-import pytest
 from sqlalchemy import create_engine, delete, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
@@ -13,14 +10,11 @@ from app.core.config import normalize_sqlalchemy_postgres_url
 from app.identity.auth_accounts import register_account
 from app.identity.models import User
 from app.identity.password_models import AuthToken, PasswordCredential
+from app.tests.database_guard import database_url
 
 
 def test_simultaneous_registration_creates_only_one_identity():
-    url = os.environ.get("EB_AUTH_STAGING_TEST_URL")
-    if not url:
-        pytest.skip("Explicit verified staging connection not provided")
-    if not ((urlsplit(url).hostname or "").startswith("ep-ancient-truth-zavsgzpz-pooler.") and (urlsplit(url).hostname or "").endswith(".aws.neon.tech")):
-        pytest.fail("Refusing a connection other than the verified staging pooled endpoint")
+    url = database_url()
     engine = create_engine(normalize_sqlalchemy_postgres_url(url), poolclass=NullPool, hide_parameters=True)
     email = f"eb-auth-concurrency-{uuid.uuid4().hex}@example.invalid"
     issuer = "https://synthetic.example.invalid"

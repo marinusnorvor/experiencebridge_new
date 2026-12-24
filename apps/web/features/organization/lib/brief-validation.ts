@@ -24,8 +24,12 @@ export function validateApiBrief(brief: Brief, includeTerms = true): Partial<Rec
     errors.criteria = "Enter 1-20 criteria, one per line, with 5-1,000 characters each.";
   }
   if (!Number.isInteger(brief.seats) || brief.seats < 1 || brief.seats > 100) errors.seats = "Enter a whole number from 1 to 100.";
-  const minutes = Math.round(brief.hours * 60);
-  if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 100000) errors.hours = "Enter a positive effort of no more than 100,000 minutes.";
+  const weeks = Math.max(1, Math.ceil((Date.parse(brief.due) - Date.parse(brief.start)) / 604800000) || 1);
+  const minutes = Math.round(brief.hours * 60 * weeks);
+  if (!Number.isFinite(minutes) || minutes <= 0) errors.hours = "Enter the hours per week a student should spend.";
+  else if (minutes > 100000) errors.hours = "That's more than 1,600 hours in total. Lower the hours per week or shorten the dates.";
+  const skills = brief.skills.split(",").map(value => value.trim()).filter(Boolean);
+  if (skills.length > 20 || skills.some(value => value.length > 60)) errors.skills = "List up to 20 skills, each under 60 characters, separated by commas.";
   const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
   if (!validDate(brief.start)) errors.start = "Choose a valid start date.";
   if (!validDate(brief.due) || brief.due < brief.start) errors.due = "Choose a valid end date on or after the start.";

@@ -86,6 +86,8 @@ function SyntheticDashboard() {
   const completedProjects = state.projects.filter((p) => p.status === "Completed").length;
   const totalApplications = state.applications.length;
   const pendingRecruitment = state.applications.filter((a) => a.status === "New" || a.status === "Shortlisted").length;
+  const closedToApplications = state.projects.filter((p) => p.status === "Applications closed").length;
+  const cancelledProjects = state.projects.filter((p) => p.status === "Cancelled").length;
   const activeParticipations = state.projects.reduce(
     (sum, p) => sum + p.members.filter((m) => m.includes("(active)") || m.includes("(under_review)")).length,
     0,
@@ -100,7 +102,7 @@ function SyntheticDashboard() {
           id: "projects" as const,
           label: "Total projects",
           value: totalProjects,
-          caption: `${draftProjects} draft · ${awaitingApprovalProjects} awaiting approval · ${publishedProjects} published · ${activeInProgressProjects} active · ${completedProjects} completed · ${rejectedProjects} rejected`,
+          caption: `${draftProjects} draft · ${awaitingApprovalProjects} awaiting approval · ${publishedProjects} published · ${activeInProgressProjects} active · ${completedProjects} completed · ${rejectedProjects} rejected${closedToApplications ? ` · ${closedToApplications} closed to applications` : ""}${cancelledProjects ? ` · ${cancelledProjects} cancelled` : ""}`,
           icon: "projects",
         },
         {

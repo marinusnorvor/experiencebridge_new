@@ -1,101 +1,92 @@
-
 # ExperienceBridge
 
-**Real Work. Verified Experience.**
+**Real work. Verified experience.**
 
-ExperienceBridge is a platform developed by Team JAMS for the XANIX Challenge 2026.
+Organisations post small, paid projects. Students apply and deliver them. A mentor assesses the work, the organisation accepts it, and the student keeps an Experience Passport backed by that evidence.
 
-It aims to connect emerging talent with real projects from organizations, supported by mentorship, structured assessments, and evidence-backed Experience Passports.
+Built by Team JAMS for the XANIX Challenge 2026.
 
-## Technology Stack
+> **Status:** the full journey works with demonstration data. It is not open to real participants yet: every record is marked `synthetic` until the safeguards in [AGENTS.md](AGENTS.md) section 10 are signed off.
 
-- Frontend: Next.js, TypeScript
-- Backend: FastAPI, Python
-- Database: Neon PostgreSQL
-- Hosting: Vercel
-- CI/CD: GitHub Actions
-- Code Review: Automated checks, AI-assisted review, and human approval
+## How it fits together
 
-## System Architecture
+| Part | Where | What it does |
+|---|---|---|
+| Web app | `apps/web` | Next.js portals for students, organisations, mentors and admins |
+| API | `apps/api` | FastAPI. Owns every rule and permission check |
+| API types | `packages/api-client` | TypeScript types generated from the API |
+| Database | Postgres (Neon when hosted) | Schema changes live in `apps/api/alembic` |
 
-ExperienceBridge uses a decoupled frontend and backend architecture.
+The browser only talks to the web app, which passes `/api` calls to the API. Hiding a button is never the security check; the API decides.
 
-- The Next.js frontend communicates with the FastAPI REST API.
-- FastAPI handles business logic, permissions, and database access.
-- Neon PostgreSQL stores structured application data.
-- Staging and production use isolated backend and database environments.
+## Run it on your computer
 
-## Local development
-
-Start the FastAPI backend from the repository root:
+You need Node 24, Python 3.11 and Docker.
 
 ```powershell
+# 1. Install
+npm ci
+py -3.11 -m venv apps/api/.venv
+.\apps\api\.venv\Scripts\python.exe -m pip install -r apps/api/requirements.txt
+
+# 2. Create your private settings, then replace each <placeholder>
+Copy-Item apps/api/.env.development.example apps/api/.env.development.local
+Copy-Item apps/web/.env.development.example apps/web/.env.local
+
+# 3. Start a local database
+docker compose up -d db
+```
+
+Set this in `apps/api/.env.development.local` to use the local database:
+
+```text
+DATABASE_URL=postgresql://postgres@127.0.0.1:55432/experiencebridge
+```
+
+Then build the tables and start both apps, each in its own terminal:
+
+```powershell
+cd apps/api; .\.venv\Scripts\python.exe -m alembic upgrade head
 .\apps\api\.venv\Scripts\python.exe apps/api/run_dev.py
+npm run dev --workspace=web
 ```
 
-Start the Next.js frontend in a second terminal:
+Open <http://localhost:3000>. The API reference is at <http://127.0.0.1:8000/docs>.
 
-```powershell
-cd apps/web
-npm run dev
-```
-
-The four portal dashboard routes are structural placeholders. Authentication, authorization, database access, and business workflows are not implemented.
-
-## Project Documentation
-
-All specifications are in the `docs/` directory:
-
-1. [Product Requirements](docs/01-product-requirements.md)
-2. [System Architecture](docs/02-system-architecture.md)
-3. [Database and API](docs/03-database-api.md)
-4. [UI/UX Design](docs/04-ui-ux.md)
-5. [Development Roadmap](docs/05-development-roadmap.md)
-6. [Engineering Standards](docs/06-engineering-standards.md)
-
-AI coding agents must follow [AGENTS.md](AGENTS.md).
-
-## Git Workflow
-
-1. Developers work on individual feature branches.
-2. Pull requests target `staging`.
-3. Automated checks and AI-assisted review are performed.
-4. The technical lead reviews and approves changes.
-5. Approved changes merge into `staging` for testing.
-6. Tested releases are approved and merged into `main`.
-
-## Project Status
-
-Planning and infrastructure setup are in progress.
-
-The specifications remain subject to team review. GitHub Actions CI runs validation for pull requests targeting `staging` and `main`. Production deployment and external service integrations are not yet configured.
-
-## CI checks
-
-GitHub Actions runs frontend linting, TypeScript checks, a production build, backend tests, and Python syntax validation for pull requests targeting `staging` or `main`. The CI workflows do not deploy applications or require database credentials.
-
-Run the frontend checks from the repository root. Install the locked dependencies once with `npm ci`, then run:
+## Check your work
 
 ```powershell
 npm run lint --workspace=web
 npm run typecheck --workspace=web
-npm run build --workspace=web
+npm test --workspace=web
+npm run build --workspace=web        # needs NEXT_PUBLIC_APP_ENV=development locally
+
+$env:EB_TEST_DATABASE_URL = "postgresql://postgres@127.0.0.1:55432/experiencebridge"
+cd apps/api; .\.venv\Scripts\python.exe -m pytest
 ```
 
-For backend checks, create the API virtual environment with Python 3.11 and install the declared dependencies once:
+Without `EB_TEST_DATABASE_URL`, tests that need a database are skipped. GitHub runs all of these on every pull request.
 
-```powershell
-py -3.11 -m venv apps/api/.venv
-.\apps\api\.venv\Scripts\python.exe -m pip install -r apps/api/requirements.txt
-```
+## Branches
 
-Then run the tests and syntax validation from the repository root:
+1. Branch from `test`, one task per branch: `feat/EB-200-project-lifecycle`.
+2. Open a pull request into `test`. Someone else reviews it.
+3. A release goes from `test` to `main`. **Anything merged into `main` goes live on Vercel.**
 
-```powershell
-.\apps\api\.venv\Scripts\python.exe -m pytest apps/api/app/tests
-.\apps\api\.venv\Scripts\python.exe -m compileall -q apps/api/app apps/api/main.py apps/api/run_dev.py
-```
+Only `main` deploys. Other branches are switched off in `vercel.json` until they have their own database.
 
-## Team
+## Keep secrets out of Git
 
-Team JAMS — XANIX Challenge 2026.
+- Real values live only in `.env*.local` files or in Vercel settings.
+- Example files hold placeholders, never something that would work.
+- If a secret is committed, change it. Deleting the line does not remove it from history.
+
+## More documentation
+
+- [API guide](apps/api/README.md) and [web guide](apps/web/README.md)
+- [Product requirements](docs/01-product-requirements.md)
+- [Architecture](docs/02-system-architecture.md)
+- [Data model and API](docs/03-database-api.md)
+- [Interface design](docs/04-ui-ux.md)
+- [Roadmap](docs/05-development-roadmap.md)
+- [Engineering standards](docs/06-engineering-standards.md)

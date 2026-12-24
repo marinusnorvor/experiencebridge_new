@@ -1,45 +1,22 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { isPortalPresentationMode } from "@/lib/auth/portal-presentation";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { StudentPortalHeader } from "./student-portal-header";
 import { syntheticStudentPassport } from "../lib/mock-data";
-import { loadStudentPassportAndDecisions } from "../lib/api-records";
-import { usePortalApi } from "@/lib/api/portal-api";
-import { useVisibleRefresh } from "@/lib/api/use-visible-refresh";
-import type { StudentPassportDetails } from "../lib/types";
 
 const PROFILE_STORAGE_KEY = "experiencebridge_student_profile_data";
 
-const EMPTY_LIVE_PASSPORT: StudentPassportDetails = {
-  student: { id: "", displayName: "Student", email: "", isSyntheticDemo: true },
-  overallAssertionHash: "Not issued",
-  issuedAt: "",
-  lastUpdated: "",
-  assessedSkills: [],
-  selfReportedSkills: [],
-  projectAssertions: [],
-  isSyntheticDemo: true,
-};
-
+/** Preview screens only, with invented data. Signed-in students see components/passport/experience-passport.tsx. */
 export function StudentPassportView() {
   const pathname = usePathname();
-  const isDevPreview = Boolean(pathname?.startsWith("/dev/student"));
-  const preview = isDevPreview || isPortalPresentationMode();
-  const basePath = isDevPreview ? "/dev/student" : "/student";
-  const { getApi, isSignedIn } = usePortalApi();
-
-  const [passport, setPassport] = useState<StudentPassportDetails>(() =>
-    preview ? syntheticStudentPassport : EMPTY_LIVE_PASSPORT
-  );
-  const [loadError, setLoadError] = useState("");
+  const basePath = pathname?.startsWith("/dev/student") ? "/dev/student" : "/student";
+  const passport = syntheticStudentPassport;
   const [filter, setFilter] = useState<"all" | "accepted" | "in_progress" | "skills">("all");
 
-  // Read student display name from profile localStorage if available in preview mode
-  const [studentDisplayName, setStudentDisplayName] = useState<string>(() => {
-    if (!preview) return "Student";
+  // Use the name typed on the preview profile screen, if there is one.
+  const [studentDisplayName] = useState<string>(() => {
     if (typeof window !== "undefined") {
       try {
         const stored = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -51,40 +28,8 @@ export function StudentPassportView() {
         // Fallback
       }
     }
-    return syntheticStudentPassport.student.displayName;
+    return passport.student.displayName;
   });
-
-  const reloadLivePassport = useCallback(async () => {
-    if (preview || !isSignedIn) return;
-    const api = await getApi();
-    const { passport: livePassport } = await loadStudentPassportAndDecisions(api);
-    setLoadError("");
-    setPassport(livePassport);
-    setStudentDisplayName(livePassport.student.displayName);
-  }, [preview, isSignedIn, getApi]);
-
-  useEffect(() => {
-    let active = true;
-    const timer = window.setTimeout(() => {
-      if (preview) return;
-      if (!isSignedIn) {
-        if (active) {
-          setPassport(EMPTY_LIVE_PASSPORT);
-          setStudentDisplayName("Student");
-          setLoadError("");
-        }
-        return;
-      }
-      void reloadLivePassport().catch((e) => {
-        if (active) {
-          setPassport(EMPTY_LIVE_PASSPORT);
-          setLoadError(e instanceof Error ? e.message : "Passport records unavailable.");
-        }
-      });
-    }, 0);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [preview, isSignedIn, reloadLivePassport]);
-  useVisibleRefresh(reloadLivePassport, !preview && isSignedIn);
 
   const filteredAssertions = passport.projectAssertions.filter((assertion) => {
     if (filter === "accepted") {
@@ -98,11 +43,9 @@ export function StudentPassportView() {
 
   return (
     <div className="min-h-[calc(100vh-65px)] bg-slate-50 pb-16">
-      <StudentPortalHeader studentName={studentDisplayName} isSynthetic={preview} />
+      <StudentPortalHeader studentName={studentDisplayName} isSynthetic />
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 space-y-6">
-        {loadError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-red-900">{loadError}</p>}
-        {!preview && <p role="status" className="text-xs text-slate-600">Live passport ledger derived from authenticated participation, submission, mentor review, and organization review records.</p>}
         {/* Navigation Breadcrumb & Context */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -118,7 +61,7 @@ export function StudentPassportView() {
               Experience Passport · {studentDisplayName}
             </h1>
             <p className="mt-0.5 text-xs text-slate-500 max-w-2xl">
-              Immutable cryptographically verifiable record combining self-reported learning with mentor assessments and accepted deliverables.
+              Preview with invented data. A real Passport is built from recorded submissions, mentor assessments and organisation decisions.
             </p>
           </div>
 

@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Briefcase, ClipboardCheck, FileText, FolderKanban, GraduationCap, Building2, History, Home, Inbox,
-  LayoutDashboard, ListChecks, PlusCircle, Search, Settings, ShieldCheck, UserRound, Users,
+  LayoutDashboard, ListChecks, PlusCircle, Search, Settings, ShieldAlert, ShieldCheck, UserRound, Users,
 } from "lucide-react";
 
 export type Portal = "student" | "organization" | "mentor" | "admin";
@@ -46,6 +46,7 @@ export function portalNav(portal: Portal): NavItem[] {
     case "admin":
       return [
         { label: "Overview", href: "/admin/dashboard", icon: LayoutDashboard },
+        { label: "Reports", href: "/admin/reports", icon: ShieldAlert, badgeKey: "reports" },
         { label: "Organisations", href: "/admin/organizations", icon: Building2, badgeKey: "orgs" },
         { label: "Projects", href: "/admin/projects", icon: FolderKanban, badgeKey: "projects" },
         { label: "Mentors", href: "/admin/mentors", icon: GraduationCap, badgeKey: "mentors" },

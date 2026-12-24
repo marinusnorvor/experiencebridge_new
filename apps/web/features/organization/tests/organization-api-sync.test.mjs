@@ -206,11 +206,27 @@ test("loadOrganizationRecords loads mentor invitations, accepted milestones, YYY
       criteria_results: [{ criterion_text: "Criterion A", met: true, explanation: "Verified" }],
       reviewer_user_id: "reviewer-1",
       created_at: "2026-11-03T16:00:00Z",
+      is_current: true,
+      correction_reason: "Checked the evidence again.",
+    }, {
+      id: "org-rev-0",
+      decision: "rejected",
+      explanation: "The evidence did not open.",
+      criteria_results: [],
+      reviewer_user_id: "reviewer-1",
+      created_at: "2026-11-03T15:00:00Z",
+      is_current: false,
     }]),
     getMentorReviews: async () => ok([{
       id: "men-rev-1",
       decision: "reviewed",
       manager_summary: "Strong offline architecture.",
+      is_current: true,
+    }, {
+      id: "men-rev-0",
+      decision: "unable_to_assess",
+      manager_summary: "Could not open the preview.",
+      is_current: false,
     }]),
   };
 
@@ -220,9 +236,34 @@ test("loadOrganizationRecords loads mentor invitations, accepted milestones, YYY
   assert.equal(records.invitations[0].status, "Pending");
   assert.equal(records.mentors.length, 1);
   assert.deepEqual(records.acceptedMilestones["proj-1"], [0]);
+  assert.equal(records.submissions[0].status, "Accepted");
+  assert.deepEqual(records.submissions[0].reviews.map((r) => [r.decision, r.replaced]), [["Accepted", false], ["Rejected", true]]);
+  assert.equal(records.submissions[0].sharedMentorNote, "reviewed: Strong offline architecture.");
   assert.equal(records.submissions[0].versions[0].date, "2026-11-03");
   assert.equal(formatDashboardDate(records.submissions[0].versions[0].date), "3 Nov");
   assert.equal(formatDashboardDate("2026-11-03T14:30:00Z"), "3 Nov");
   assert.equal(formatDashboardDate(""), "Not scheduled");
   assert.ok(records.events.length >= 4);
+});
+test("planning fields and weekly hours round-trip; changes requested reads as Needs revision", async () => {
+  const { api, brief, calls } = fixture();
+  const filled = { ...brief, audience: "First-year students", outcome: "Faster room finding", skills: "Mapping, Accessibility",
+    difficulty: "Advanced", eligibility: "Second-years and above", evidence: "Repository and demo video",
+    hours: 5, start: "2026-11-02", due: "2026-11-30" };
+  await syncProjectToBackend(api, "org", filled, false);
+  const body = calls.find(c => c[0] === "create")[2];
+  assert.equal(body.estimated_minutes, 5 * 60 * 4, "hours per week x 4 weeks");
+  assert.deepEqual(body.skills, ["Mapping", "Accessibility"]);
+  assert.equal(body.intended_users, "First-year students");
+  assert.equal(body.required_evidence, "Repository and demo video");
+  assert.equal(body.difficulty, "Advanced");
+  const view = mapProjectReadToDemo({ id: "p", organization_id: "org", title: "T", description: "D", capacity: 1, row_version: 1,
+    status: "changes_requested", data_origin: "synthetic", created_at: "2026-11-01T00:00:00Z",
+    submitted_terms_version: 1, published_terms_version: null,
+    scope: { ...body, milestones: body.milestones } });
+  assert.equal(view.status, "Needs revision");
+  assert.equal(view.hours, 5);
+  assert.equal(view.skills, "Mapping, Accessibility");
+  assert.equal(view.audience, "First-year students");
+  assert.equal(view.evidence, "Repository and demo video");
 });

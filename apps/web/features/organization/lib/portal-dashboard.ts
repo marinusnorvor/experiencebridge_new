@@ -3,9 +3,9 @@ import type { DashboardRecord, DashboardSnapshot } from "../types/dashboard";
 
 /** One local read model keeps dashboard counts consistent with demo decisions. */
 export function portalDashboard(state: DemoState, asOf = "2026-10-31"): DashboardSnapshot {
-  const projects: DashboardSnapshot["projects"] = state.projects.filter((project) => project.status === "Active" || project.status === "Recruiting").map((project) => ({
+  const projects: DashboardSnapshot["projects"] = state.projects.filter((project) => project.status === "Active" || project.status === "Recruiting" || project.status === "Applications closed").map((project) => ({
     id: project.id, title: project.title, summary: project.problem, discipline: project.skills,
-    state: project.status as "Active" | "Recruiting", completedMilestones: project.milestones.filter((item) => item.done).length,
+    state: project.status as "Active" | "Recruiting" | "Applications closed", completedMilestones: project.milestones.filter((item) => item.done).length,
     totalMilestones: project.milestones.length, nextMilestone: project.milestones.find((item) => !item.done)?.title ?? "No pending milestone",
     due: project.milestones.find((item) => !item.done)?.due ?? project.due, members: project.members,
     mentor: state.invitations.filter((item) => item.projectId === project.id && item.status === "Accepted").map((invite) => state.mentors.find((mentor) => mentor.id === invite.mentorId)?.name).join(", ") || "Not assigned",

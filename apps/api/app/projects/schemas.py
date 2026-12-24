@@ -19,10 +19,19 @@ class OrganizationCreate(Input):
     description: Text
 
 
+class OrganizationUpdate(Input):
+    display_name: str = Field(min_length=2, max_length=160)
+    description: Text
+
+
 class MilestoneInput(Input):
     title: str = Field(min_length=2, max_length=180)
     acceptance_criteria: list[Annotated[str, Field(min_length=5, max_length=1000)]] = Field(min_length=1, max_length=20)
     due_on: date
+
+
+OptionalText = Annotated[str | None, Field(default=None, max_length=5000)]
+OPTIONAL_PLANNING_FIELDS = ("intended_users", "success_outcome", "skills", "difficulty", "eligibility", "required_evidence")
 
 
 class ProjectCreate(Input):
@@ -36,6 +45,13 @@ class ProjectCreate(Input):
     start_on: date
     due_on: date
     milestones: list[MilestoneInput] = Field(min_length=1, max_length=30)
+    # Optional planning details the organisation enters; kept in the scope snapshot so reviewers see them.
+    intended_users: OptionalText = None
+    success_outcome: OptionalText = None
+    skills: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(default_factory=list, max_length=20)
+    difficulty: Literal["Foundation", "Intermediate", "Advanced"] | None = None
+    eligibility: OptionalText = None
+    required_evidence: OptionalText = None
 
     @model_validator(mode="after")
     def dates(self):
@@ -101,13 +117,19 @@ class OrganizationRead(RecordRead):
     data_origin: Literal["synthetic"]
 
 
+class ModerationSummary(BaseModel):
+    decision: str
+    explanation: str
+    decided_at: datetime
+
+
 class ProjectRead(RecordRead):
     organization_id: UUID
     title: str
     description: str
     capacity: int
     scope: dict
-    status: Literal["draft", "pending_review", "changes_requested", "rejected", "open", "in_progress", "completed", "cancelled"]
+    status: Literal["draft", "pending_review", "changes_requested", "rejected", "open", "closed_to_applications", "in_progress", "completed", "cancelled"]
     submitted_terms_version: int | None
     submitted_terms_version_id: UUID | None = None
     published_terms_version: int | None
@@ -115,6 +137,9 @@ class ProjectRead(RecordRead):
     data_origin: Literal["synthetic"]
     project_manager_user_id: UUID | None = None
     org_reviewer_user_id: UUID | None = None
+    latest_moderation: ModerationSummary | None = None
+    on_hold: bool = False
+    cancellation_reason: str | None = None
 
 
 class TermsRead(RecordRead):
@@ -138,16 +163,34 @@ class ProjectPage(BaseModel):
 
 
 OrganizationStatus = Literal["draft", "submitted", "verified", "changes_requested", "rejected"]
-ProjectStatus = Literal["draft", "pending_review", "changes_requested", "rejected", "open", "in_progress", "completed", "cancelled"]
+ProjectStatus = Literal["draft", "pending_review", "changes_requested", "rejected", "open", "closed_to_applications", "in_progress", "completed", "cancelled"]
 ApplicationStatus = Literal["submitted", "under_review", "shortlisted", "rejected", "offered", "withdrawn"]
 ParticipationStatus = Literal["active", "under_review", "completed", "partially_completed", "withdrawn", "cancelled"]
 GlobalRole = Literal["student", "mentor_candidate", "platform_admin"]
+
+
+class ReviewOrganization(BaseModel):
+    id: UUID
+    display_name: str
+    description: str
+    verification_status: str
+    created_at: datetime
+
+
+class ReviewPerson(BaseModel):
+    id: UUID
+    display_name: str
+    email: str | None = None
 
 
 class ProjectReviewItem(BaseModel):
     project: ProjectRead
     terms: TermsRead | None = None
     organization_name: str | None = None
+    organization: ReviewOrganization | None = None
+    org_reviewer: ReviewPerson | None = None
+    project_manager: ReviewPerson | None = None
+    moderation_history: list[ModerationSummary] = []
 
 
 class ProjectReviewPage(BaseModel):

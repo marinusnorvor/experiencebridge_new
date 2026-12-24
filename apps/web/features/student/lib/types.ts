@@ -221,6 +221,8 @@ export interface SubmissionReview {
   status: "approved" | "changes_requested" | "under_review" | "reviewed" | "revision_requested" | "unable_to_assess" | "accepted" | "revisions_requested" | "rejected";
   feedback: string;
   reviewedAt: string;
+  /** Why the reviewer replaced an earlier review with this one. */
+  correctionReason?: string;
 }
 
 export interface MilestoneSubmission {
@@ -235,6 +237,8 @@ export interface MilestoneSubmission {
   submittedAt?: string;
   mentorReview?: SubmissionReview;
   organizationDecision?: SubmissionReview;
+  /** Reviews a correction has replaced, newest first. */
+  replacedReviews?: SubmissionReview[];
 }
 
 export interface AgreedTermsSnapshot {
@@ -264,6 +268,7 @@ export interface ParticipationWorkspaceDetails {
     email?: string;
   };
   status: ParticipationStatus;
+  cancellationReason?: string;
   startedAt: string;
   targetCompletionDate: string;
   progressPercent: number;

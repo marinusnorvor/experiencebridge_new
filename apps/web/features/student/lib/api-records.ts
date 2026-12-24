@@ -41,7 +41,7 @@ export function mapApplication(record: ApplicationDetail, offer?: OfferDetail | 
     projectTitle: snapshot.title,
     organizationName: "Organisation",
     // A project can't be published unless its organisation is verified.
-    organizationVerified: true,
+    organizationVerified: false, // This record doesn't say, so no badge is shown.
     status: record.latest_offer?.status === "accepted" ? "accepted" : record.status,
     offerStatus: record.latest_offer?.status,
     appliedAt: record.created_at,
@@ -91,7 +91,7 @@ export function mapParticipation(part: ParticipationDetail): StudentParticipatio
     projectTitle: snapshot.title,
     organizationName: "Organisation",
     // A project can't be published unless its organisation is verified.
-    organizationVerified: true,
+    organizationVerified: false, // This record doesn't say, so no badge is shown.
     mentorName: "Not assigned yet",
     mentorStatus: "pending",
     status: part.status,
@@ -155,6 +155,13 @@ export function emptyWorkspace(id: string): ParticipationWorkspaceDetails {
   };
 }
 
+/** The workspace plus why its project was cancelled, which only the project record says. */
+export async function loadWorkspaceWithProject(api: PortalApi, id: string): Promise<ParticipationWorkspaceDetails> {
+  const workspace = await loadWorkspace(api, id);
+  const project = requireData(await api.getProject(workspace.projectId));
+  return { ...workspace, cancellationReason: project.cancellation_reason ?? undefined };
+}
+
 export async function loadWorkspace(
   api: PortalApi,
   id: string,
@@ -171,17 +178,54 @@ export async function loadWorkspace(
     submissions.map(async (sub) => {
       const mentors = requireData(await api.getMentorReviews(sub.id));
       const organizations = requireData(await api.getOrganizationReviews(sub.id));
-      return { sub, mentor: mentors[0], organization: organizations[0] };
+      const reviews = [
+        ...mentors.map((r) => ({
+          current: r.is_current !== false,
+          view: {
+            id: r.id,
+            reviewerType: "mentor" as const,
+            reviewerName: "Your mentor",
+            status: r.decision,
+            feedback: r.participant_feedback ?? "Private feedback not disclosed",
+            reviewedAt: r.created_at,
+            correctionReason: r.correction_reason ?? undefined,
+          },
+        })),
+        ...organizations.map((r) => ({
+          current: r.is_current !== false,
+          view: {
+            id: r.id,
+            reviewerType: "organization" as const,
+            reviewerName: "The organisation",
+            status: r.decision,
+            feedback: r.explanation,
+            reviewedAt: r.created_at,
+            correctionReason: r.correction_reason ?? undefined,
+          },
+        })),
+      ];
+      // Lists arrive newest first, so the first current review of each kind is the one that counts.
+      const current = (type: "mentor" | "organization") =>
+        reviews.find((r) => r.current && r.view.reviewerType === type)?.view;
+      return {
+        sub,
+        mentor: current("mentor"),
+        organization: current("organization"),
+        replaced: reviews.filter((r) => !r.current).map((r) => r.view),
+      };
     })
   );
   const milestones = snapshot.scope.milestones.map((m, index) => {
-    const latest = evidence
+    const versions = evidence
       .filter((e) => e.sub.milestone_index === index)
-      .sort((a, b) => b.sub.revision_no - a.sub.revision_no)[0];
+      .sort((a, b) => b.sub.revision_no - a.sub.revision_no);
+    const sent = versions.find((e) => e.sub.status !== "draft");
+    // A draft left over after acceptance can't be sent, so the accepted version still counts.
+    const latest = sent?.organization?.status === "accepted" ? sent : versions[0];
     const complete =
       latest?.sub.status === "submitted" &&
-      latest?.mentor?.decision === "reviewed" &&
-      latest?.organization?.decision === "accepted";
+      latest?.mentor?.status === "reviewed" &&
+      latest?.organization?.status === "accepted";
     return {
       id: String(index),
       order: index + 1,
@@ -194,7 +238,7 @@ export async function loadWorkspace(
       submissionId: latest?.sub.id,
     };
   });
-  const mapped: MilestoneSubmission[] = evidence.map(({ sub, mentor, organization }) => ({
+  const mapped: MilestoneSubmission[] = evidence.map(({ sub, mentor, organization, replaced }) => ({
     id: sub.id,
     milestoneId: String(sub.milestone_index),
     milestoneTitle: milestones[sub.milestone_index]?.title ?? "Milestone",
@@ -204,26 +248,9 @@ export async function loadWorkspace(
     links: (sub.artifacts ?? []).filter((a) => a.url).map((a) => ({ label: a.label, url: a.url! })),
     status: sub.status,
     submittedAt: sub.submitted_at ?? undefined,
-    mentorReview: mentor
-      ? {
-          id: mentor.id,
-          reviewerType: "mentor",
-          reviewerName: mentor.author_user_id,
-          status: mentor.decision,
-          feedback: mentor.participant_feedback ?? "Private feedback not disclosed",
-          reviewedAt: mentor.created_at,
-        }
-      : undefined,
-    organizationDecision: organization
-      ? {
-          id: organization.id,
-          reviewerType: "organization",
-          reviewerName: organization.reviewer_user_id,
-          status: organization.decision,
-          feedback: organization.explanation,
-          reviewedAt: organization.created_at,
-        }
-      : undefined,
+    mentorReview: mentor,
+    organizationDecision: organization,
+    replacedReviews: replaced,
   }));
   const weeklyHours = computeWeeklyHours(
     snapshot.scope.estimated_minutes,
@@ -245,7 +272,7 @@ export async function loadWorkspace(
     projectTitle: snapshot.title,
     organizationName: "Organisation",
     organizationContact: "Authorized Project Sponsor",
-    organizationVerificationStatus: "Verified",
+    organizationVerificationStatus: "Not supplied",
     status: part.status,
     startedAt: part.started_at ?? "Not started",
     targetCompletionDate: snapshot.scope.due_on,
@@ -327,16 +354,20 @@ export async function saveEvidence(
   return recorded;
 }
 
+/** Terms versions are immutable once created, so polling only fetches the ones it hasn't seen. */
+const termsCache = new Map<string, TermsRead>();
+
 export async function loadOpportunities(api: PortalApi) {
-  const me = requireData(await api.getMe());
-  const projects = requireData(await api.getPublishedProjects());
+  const [meResult, projectsResult] = await Promise.all([api.getMe(), api.getPublishedProjects()]);
+  const me = requireData(meResult);
+  const projects = requireData(projectsResult);
   const opportunities = await Promise.all(
     projects.map(async (project) => {
       if (!project.published_terms_version_id)
         throw new Error("Published project is missing its terms reference.");
-      const terms = requireData(
-        await api.getTermsVersion(project.id, project.published_terms_version_id)
-      );
+      const termsId = project.published_terms_version_id;
+      const terms = termsCache.get(termsId) ?? requireData(await api.getTermsVersion(project.id, termsId));
+      termsCache.set(termsId, terms);
       const snapshot = termsSnapshot(terms);
       const durationWeeks = computeDurationWeeks(snapshot.scope.start_on, snapshot.scope.due_on);
       const weeklyHours = computeWeeklyHours(
@@ -542,43 +573,67 @@ export async function saveStudentProfile(
   return mapStudentProfileDto(dto);
 }
 
+type ProfilePassport = Pick<StudentPassportDetails, "student" | "assessedSkills" | "selfReportedSkills"> & {
+  projectAssertions: (Pick<PassportProjectAssertion, "id" | "participationId" | "projectTitle" | "organizationName" | "organizationVerified" | "timeframe" | "contributionStatement" | "deliverables"> & {
+    evidenceTiers: Pick<PassportProjectAssertion["evidenceTiers"], "deliverableAccepted">;
+  })[];
+};
+
+function skillLevel(score?: number | null): AssessedSkill["level"] {
+  if (score == null) return "demonstrated";
+  return score >= 4 ? "advanced" : score >= 3 ? "proficient" : "demonstrated";
+}
+
+/** What the dashboard and profile show. Claims about the work come from the server's Passport, never from here. */
 export async function loadStudentPassportAndDecisions(api: PortalApi): Promise<{
-  passport: StudentPassportDetails;
+  passport: ProfilePassport;
   recentDecisions: StudentDecisionAudit[];
   passportSummary: StudentPassportTeaser;
   pendingSubmissionsCount: number;
 }> {
   const me = requireData(await api.getMe());
-  const [applications, partSummaries, profileResult] = await Promise.all([
-    requireData(await api.getMyApplications()),
-    requireData(await api.getMyParticipations()),
-    typeof api.getStudentProfile === "function"
-      ? api.getStudentProfile().catch(() => ({ data: null, error: null, status: 0 }))
-      : Promise.resolve({ data: null, error: null, status: 0 }),
+  const [record, applications, partSummaries, profileResult] = await Promise.all([
+    api.getMyPassport().then(requireData),
+    api.getMyApplications().then(requireData),
+    api.getMyParticipations().then(requireData),
+    api.getStudentProfile().catch(() => ({ data: null })),
   ]);
 
-  const assessedSkills: AssessedSkill[] = [];
-  const projectAssertions: PassportProjectAssertion[] = [];
+  const assessedSkills: AssessedSkill[] = record.entries.flatMap((entry) =>
+    entry.deliverables.filter((work) => work.provenance.includes("mentor_reviewed")).flatMap((work) =>
+      (work.mentor_review?.observations ?? []).map((item) => ({
+        id: `${work.mentor_review!.review_id}-${item.criterion_text}`,
+        name: item.criterion_text,
+        level: skillLevel(item.score),
+        assessedByMentor: work.mentor_review!.mentor_name,
+        projectOrigin: entry.project_title,
+        assessedAt: work.mentor_review!.reviewed_at.slice(0, 10),
+      }))));
+
+  const projectAssertions = record.entries.map((entry) => ({
+    id: entry.participation_id,
+    participationId: entry.participation_id,
+    projectTitle: entry.project_title,
+    organizationName: entry.organization_name,
+    organizationVerified: entry.organization_verified,
+    timeframe: `${entry.started_at.slice(0, 10)} – ${entry.completed_at?.slice(0, 10) ?? "not finished"}`,
+    contributionStatement: entry.deliverables.at(-1)?.contribution_statement ?? "No work submitted yet.",
+    deliverables: entry.deliverables.map((work) => work.milestone_title),
+    evidenceTiers: { deliverableAccepted: entry.deliverables.some((work) => work.provenance.includes("organization_accepted")) },
+  }));
+
   const recentDecisions: StudentDecisionAudit[] = [];
-  let mentorObservationsCount = 0;
   let pendingSubmissionsCount = 0;
 
   for (const partItem of partSummaries) {
     const part = requireData(await api.getParticipation(partItem.id));
     const snapshot = termsSnapshot(part.agreed_terms);
     const submissions = requireData(await api.getSubmissions(part.id));
-    const sortedSubs = [...submissions].sort((a, b) => b.revision_no - a.revision_no);
-    const latestSubmitted = sortedSubs.find((s) => s.status !== "draft") ?? sortedSubs[0];
 
-    let latestMentorReview: PassportProjectAssertion["mentorReview"] = null;
-    let latestOrgDecision: PassportProjectAssertion["organizationDecision"] = null;
-    let hasMentorReviewed = false;
-    let hasDeliverableAccepted = false;
-
-    for (const sub of sortedSubs) {
+    for (const sub of submissions) {
       const [mentorReviews, orgReviews] = await Promise.all([
-        requireData(await api.getMentorReviews(sub.id)),
-        requireData(await api.getOrganizationReviews(sub.id)),
+        api.getMentorReviews(sub.id).then(requireData),
+        api.getOrganizationReviews(sub.id).then(requireData),
       ]);
       if (
         sub.status === "draft" ||
@@ -588,36 +643,6 @@ export async function loadStudentPassportAndDecisions(api: PortalApi): Promise<{
         pendingSubmissionsCount += 1;
       }
       for (const mr of mentorReviews) {
-        const obs = mr.observations ?? [];
-        mentorObservationsCount += obs.length;
-        if (mr.decision === "reviewed") {
-          hasMentorReviewed = true;
-          for (const item of obs) {
-            const legacy = item as typeof item & { criterion?: string; rating?: string };
-            const criterionName = item.criterion_text || legacy.criterion || "Competency";
-            const level: AssessedSkill["level"] =
-              item.score != null
-                ? item.score >= 4
-                  ? "advanced"
-                  : item.score >= 3
-                    ? "proficient"
-                    : "demonstrated"
-                : legacy.rating === "strong"
-                  ? "advanced"
-                  : legacy.rating === "demonstrated"
-                    ? "proficient"
-                    : "demonstrated";
-            assessedSkills.push({
-              id: `${mr.id}-${criterionName}`,
-              name: criterionName,
-              level,
-              assessedByMentor: "Your mentor",
-              projectOrigin: snapshot.title,
-              assessedAt: mr.created_at.slice(0, 10),
-            });
-          }
-        }
-        const mentorFeedback = mr.participant_feedback ?? mr.manager_summary ?? "";
         recentDecisions.push({
           id: mr.id,
           authorType: "mentor",
@@ -627,28 +652,11 @@ export async function loadStudentPassportAndDecisions(api: PortalApi): Promise<{
             mr.decision === "reviewed"
               ? "Mentor review"
               : `Mentor review: ${mr.decision}`,
-          excerpt: mentorFeedback,
+          excerpt: mr.participant_feedback ?? "",
           createdAt: mr.created_at.slice(0, 10),
         });
-        if (!latestMentorReview) {
-          latestMentorReview = {
-            reviewerName: "Your mentor",
-            reviewerTitle: "Mentor",
-            reviewedAt: mr.created_at.slice(0, 10),
-            feedbackExcerpt: mentorFeedback,
-            rubricCriteriaObserved: obs.map((o) => {
-              const legacy = o as typeof o & { criterion?: string; rating?: string };
-              const cName = o.criterion_text || legacy.criterion || "Competency";
-              const cScore = o.score != null ? `${o.score}/5` : legacy.rating ?? "observed";
-              return `${cName} (${cScore})`;
-            }),
-          };
-        }
       }
       for (const or of orgReviews) {
-        if (or.decision === "accepted") {
-          hasDeliverableAccepted = true;
-        }
         recentDecisions.push({
           id: or.id,
           authorType: "organization",
@@ -661,50 +669,12 @@ export async function loadStudentPassportAndDecisions(api: PortalApi): Promise<{
           excerpt: or.explanation,
           createdAt: or.created_at.slice(0, 10),
         });
-        if (!latestOrgDecision) {
-          latestOrgDecision = {
-            reviewerName: "The organisation",
-            decision: or.decision === "accepted" ? "accepted" : "revision_requested",
-            decidedAt: or.created_at.slice(0, 10),
-            formalStatement: or.explanation,
-          };
-        }
       }
     }
 
-    if (part.status === "active" && sortedSubs.length === 0) {
+    if (part.status === "active" && submissions.length === 0) {
       pendingSubmissionsCount += snapshot.scope.milestones.length || 1;
     }
-
-    const evidenceLinks = sortedSubs
-      .flatMap((s) => s.artifacts ?? [])
-      .filter((a) => Boolean(a.url))
-      .map((a) => ({ label: a.label, url: a.url! }));
-
-    projectAssertions.push({
-      id: part.id,
-      projectId: part.project_id,
-      participationId: part.id,
-      projectTitle: snapshot.title,
-      organizationName: "Organisation",
-      // A project can't be published unless its organisation is verified.
-      organizationVerified: true,
-      timeframe: `${snapshot.scope.start_on} – ${snapshot.scope.due_on}`,
-      contributionStatement:
-        latestSubmitted?.contribution_statement ?? "No deliverable submission recorded yet.",
-      deliverables: snapshot.scope.milestones.map((m) => m.title),
-      evidenceLinks,
-      evidenceTiers: {
-        identityChecked: me.account_status === "active",
-        workSubmitted: sortedSubs.some((s) => s.status !== "draft"),
-        mentorReviewed: hasMentorReviewed,
-        deliverableAccepted: hasDeliverableAccepted,
-      },
-      mentorReview: latestMentorReview,
-      organizationDecision: latestOrgDecision,
-      disputeState: "none",
-      assertionHash: part.terms_acceptance.terms_hash,
-    });
   }
 
   const seenSkills = new Set<string>();
@@ -742,28 +712,23 @@ export async function loadStudentPassportAndDecisions(api: PortalApi): Promise<{
     }
   }
 
-  const nowIso = new Date().toISOString().slice(0, 10);
-  const passport: StudentPassportDetails = {
+  const passport: ProfilePassport = {
     student: {
       id: me.id,
       displayName: profileResult.data?.display_name ?? me.display_name ?? "Student",
       email: me.email ?? "",
       isSyntheticDemo: false,
     },
-    overallAssertionHash:
-      projectAssertions[0]?.assertionHash ?? "No cryptographic assertion issued yet",
-    issuedAt: partSummaries[0]?.created_at?.slice(0, 10) ?? nowIso,
-    lastUpdated: nowIso,
     assessedSkills,
     selfReportedSkills,
     projectAssertions,
-    isSyntheticDemo: false,
   };
 
   const passportSummary: StudentPassportTeaser = {
     verifiedClaimsCount: assessedSkills.length,
     completedProjectsCount: partSummaries.filter((p) => p.status === "completed").length,
-    mentorObservationsCount,
+    mentorObservationsCount: record.entries.flatMap((entry) => entry.deliverables)
+      .reduce((total, work) => total + (work.mentor_review?.observations.length ?? 0), 0),
   };
 
   return { passport, recentDecisions, passportSummary, pendingSubmissionsCount };

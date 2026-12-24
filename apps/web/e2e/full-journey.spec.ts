@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { signInAsAdmin } from "./admin-session";
 
 /**
  * The "everything works together" journey across four browser contexts (org, admin, student, mentor):
@@ -9,10 +10,11 @@ import { randomUUID } from "node:crypto";
  * org accepts → student marks ready → org finalises → student's Passport shows a verified entry.
  * Plus: non-admin is blocked from admin endpoints and pages.
  *
- * Synthetic test accounts only (example.com), created on the development database.
+ * Synthetic test accounts only (example.com), created on a local database.
  */
 
-const PASSWORD = "E2E-Password-2026!";
+// A fresh password each run, so no reusable credential lives in the repository.
+const PASSWORD = `E2e-${randomUUID()}`;
 const stamp = Date.now().toString(36);
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? "";
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? "";
@@ -90,7 +92,7 @@ test("full cross-role journey ends in a verified Passport entry", async ({ brows
   });
 
   await test.step("admin verifies the organisation", async () => {
-    await admin.api.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+    await signInAsAdmin(admin.context);
     const pending = (await admin.api.get("/admin/organizations/pending")).items as { id: string; display_name: string; row_version: number }[];
     const record = pending.find((o) => o.display_name === `E2E Test Organisation ${stamp}`);
     expect(record, "organisation is in the admin queue").toBeTruthy();

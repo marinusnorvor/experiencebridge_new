@@ -42,7 +42,7 @@ export function inviteMentor(state: DemoState, context: DemoActionContext, proje
   guard(state, context);
   const project = state.projects.find((item) => item.id === projectId);
   const mentor = state.mentors.find((item) => item.id === mentorId);
-  if (!project || !["Active", "Recruiting", "Published"].includes(project.status)) throw new Error("Invitations are unavailable for this project state.");
+  if (!project || !["Active", "Recruiting", "Applications closed", "Published"].includes(project.status)) throw new Error("Invitations are unavailable for this project state.");
   if (!mentor?.eligible) throw new Error("Choose an eligible, available sample mentor.");
   if (commitment.trim().length < 10 || commitment.length > 2000) throw new Error("Describe the commitment in 10–2,000 characters.");
   if (state.invitations.some((item) => item.projectId === projectId && item.mentorId === mentorId && ["Pending", "Accepted"].includes(item.status))) throw new Error("This mentor already has a pending invitation or accepted assignment.");
@@ -62,7 +62,7 @@ export function updateMilestone(state: DemoState, context: DemoActionContext, pr
 export function postProjectText(state: DemoState, context: DemoActionContext, projectId: string, body: string, kind: "message" | "update"): DemoState {
   guard(state, context);
   const project = state.projects.find((item) => item.id === projectId);
-  if (!project || !["Active", "Recruiting", "Published"].includes(project.status)) throw new Error("This project is read-only or unavailable.");
+  if (!project || !["Active", "Recruiting", "Applications closed", "Published"].includes(project.status)) throw new Error("This project is read-only or unavailable.");
   if (!body.trim() || body.length > 2000) throw new Error("Write between 1 and 2,000 characters.");
   const next = kind === "message" ? { ...state, messages: [...state.messages, { id: `message-${context.id}`, projectId, author: context.actor, body: body.trim(), at: context.at, read: true }] } : state;
   return record(next, context, { projectId, title: kind === "message" ? "Organization added a sample discussion reply" : `Project update: ${body.trim()}`, href: kind === "message" ? `/organization/messages?project=${projectId}` : `/organization/projects/${projectId}/workspace?tab=updates` });
