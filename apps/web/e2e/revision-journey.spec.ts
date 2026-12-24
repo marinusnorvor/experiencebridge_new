@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { signInAsAdmin } from "./admin-session";
 
 /**
  * Revisions and corrections: the mentor asks for changes → the student sends a revision from the previous text →
@@ -67,7 +68,7 @@ test("a revision keeps the earlier version, and a corrected review keeps the ori
     await org!.api.register("E2E Revision Owner", `e2e.rev.org.${stamp}@example.com`);
     await student!.api.register("E2E Revision Student", `e2e.rev.student.${stamp}@example.com`);
     await mentor!.api.register("E2E Revision Mentor", `e2e.rev.mentor.${stamp}@example.com`);
-    await admin!.api.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+    await signInAsAdmin(admin!.context);
 
     const created = await org!.api.post("/organizations", { display_name: `E2E Revision Organisation ${stamp}`, description: "Synthetic test organisation." });
     const pending = await org!.api.post(`/organizations/${created.id}/submit-verification`, {}, created.row_version);

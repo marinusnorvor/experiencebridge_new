@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { signInAsAdmin } from "./admin-session";
 
 /**
  * Organisation project lifecycle: rename a verified organisation, close a project to new applications,
@@ -84,7 +85,7 @@ test("organisation renames itself, closes applications and cancels a project", a
   await org.page.getByRole("button", { name: "Submit for verification" }).click();
   await expect(org.page.getByText("Sent for verification").first()).toBeVisible();
   await org.api.login(emails.org, PASSWORD);
-  await admin.api.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+  await signInAsAdmin(admin.context);
 
   const verify = async () => {
     const pending = (await admin.api.get("/admin/organizations/pending")).items as { id: string; display_name: string; row_version: number }[];

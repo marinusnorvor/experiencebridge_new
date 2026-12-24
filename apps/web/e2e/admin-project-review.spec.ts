@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { signInAsAdmin } from "./admin-session";
 
 /**
  * Admin project review, end to end, in three browser contexts (org, admin, student). No page reloads:
@@ -91,7 +92,7 @@ test("admin project review: submit → full review → changes → resubmit → 
     await org.api.login(ownerEmail);
     const created = await org.api.post("/organizations", { display_name: orgName, description: "A synthetic test organisation that runs the campus library." });
     const submitted = await org.api.post(`/organizations/${created.id}/submit-verification`, {}, created.row_version);
-    await admin.api.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+    await signInAsAdmin(admin.context);
     await admin.api.post(`/admin/organizations/${created.id}/decisions`, { decision: "verify", explanation: "E2E verification of a synthetic organisation." }, submitted.row_version);
     await student.api.register(`e2e.review.student.${stamp}@example.com`, `E2E Review Student ${stamp}`);
     await student.api.login(`e2e.review.student.${stamp}@example.com`);

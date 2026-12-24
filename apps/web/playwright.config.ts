@@ -32,6 +32,7 @@ if (!["127.0.0.1", "localhost"].includes(new URL(databaseUrl).hostname)) {
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./e2e/admin-session.ts",
   timeout: 5 * 60_000,
   expect: { timeout: 20_000 },
   // Each file signs up its own accounts, so files can run side by side.

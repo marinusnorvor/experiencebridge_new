@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { signInAsAdmin } from "./admin-session";
 
 /**
  * The "everything works together" journey across four browser contexts (org, admin, student, mentor):
@@ -91,7 +92,7 @@ test("full cross-role journey ends in a verified Passport entry", async ({ brows
   });
 
   await test.step("admin verifies the organisation", async () => {
-    await admin.api.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+    await signInAsAdmin(admin.context);
     const pending = (await admin.api.get("/admin/organizations/pending")).items as { id: string; display_name: string; row_version: number }[];
     const record = pending.find((o) => o.display_name === `E2E Test Organisation ${stamp}`);
     expect(record, "organisation is in the admin queue").toBeTruthy();

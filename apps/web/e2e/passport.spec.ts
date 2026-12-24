@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { signInAsAdmin } from "./admin-session";
 
 /**
  * The student's Passport page: empty at first, truthful while work is only submitted, and verified only once the
@@ -35,6 +36,7 @@ class Api {
     return (await this.request.get(`/api/v1${path}`, { headers: { Origin: this.origin } })).status();
   }
   async send(method: "post" | "put", path: string, body: object, rowVersion?: number) {
+    if (!this.csrf) await this.token();
     const headers: Record<string, string> = { Origin: this.origin, "X-CSRF-Token": this.csrf, "Idempotency-Key": randomUUID() };
     if (rowVersion !== undefined) headers["If-Match"] = `"${rowVersion}"`;
     const r = await this.request[method](`/api/v1${path}`, { headers, data: body });
@@ -70,7 +72,7 @@ test("the Passport claims only what each person recorded", async ({ browser, bas
     signUp(org.page, "organization", "Synthetic Reviewer", `pass.org.${stamp}@example.com`).then(() => org.api.login(`pass.org.${stamp}@example.com`, PASSWORD)),
     signUp(student.page, "student", "Synthetic Student", `pass.student.${stamp}@example.com`).then(() => student.api.login(`pass.student.${stamp}@example.com`, PASSWORD)),
     signUp(mentor.page, "mentor", "Synthetic Mentor", `pass.mentor.${stamp}@example.com`).then(() => mentor.api.login(`pass.mentor.${stamp}@example.com`, PASSWORD)),
-    admin.api.login(ADMIN_EMAIL, ADMIN_PASSWORD),
+    signInAsAdmin(admin.context),
   ]);
 
   await test.step("a student with no projects gets a way forward", async () => {

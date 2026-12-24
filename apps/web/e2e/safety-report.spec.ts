@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { signInAsAdmin } from "./admin-session";
 
 /**
  * A student reports a concern from their workspace → an administrator finds it in the queue, opens the case,
@@ -71,7 +72,7 @@ test("a concern is reported, handled and resolved in private", async ({ browser,
     await org.api.login(`e2e.safety.org.${stamp}@example.com`);
     await student.api.register(`e2e.safety.student.${stamp}@example.com`, "E2E Safety Student");
     await student.api.login(`e2e.safety.student.${stamp}@example.com`);
-    await admin.api.login(ADMIN_EMAIL, ADMIN_PASSWORD);
+    await signInAsAdmin(admin.context);
     const today = new Date().toISOString().slice(0, 10);
     const due = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
     const me = await org.api.get("/me");
