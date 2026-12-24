@@ -21,6 +21,7 @@ import type {
   MilestoneSubmission,
   ParticipationWorkspaceDetails,
   StudentParticipationSummaryItem,
+  SubmissionReview,
 } from "../lib/types";
 
 interface WorkspaceProps {
@@ -94,25 +95,84 @@ function getInitialWorkspace(participationId: string): ParticipationWorkspaceDet
 
 const REPORT_NOT_CONNECTED = "Reporting isn't connected yet. If you're worried about your safety or a project, contact your university's career office.";
 
-/** What's waiting on whom for the latest submission (live mode). */
-function WorkspaceNextStep({ submissions, onRevise }: { submissions: MilestoneSubmission[]; onRevise: () => void }) {
-  const latest = [...submissions].filter((x) => x.status !== "draft" && x.status !== "withdrawn").sort((a, b) => b.revisionNumber - a.revisionNumber)[0];
+/** The newest version already sent for a milestone, and any draft still waiting to be sent. */
+function versionsFor(submissions: MilestoneSubmission[], milestoneId: string) {
+  const all = submissions.filter((x) => x.milestoneId === milestoneId).sort((a, b) => b.revisionNumber - a.revisionNumber);
+  return {
+    draft: all.find((x) => x.status === "draft"),
+    sent: all.find((x) => x.status !== "draft" && x.status !== "withdrawn"),
+  };
+}
+
+const isAccepted = (x?: MilestoneSubmission) => x?.organizationDecision?.status === "accepted";
+
+function needsRevision(x: MilestoneSubmission) {
+  if (isAccepted(x)) return false;
+  return x.status === "revision_requested" || x.mentorReview?.status === "revision_requested" || x.organizationDecision?.status === "revisions_requested";
+}
+
+/** What's waiting on whom for the latest version of each milestone (live mode). */
+function WorkspaceNextStep({ submissions, canSubmit, onRevise }: { submissions: MilestoneSubmission[]; canSubmit: boolean; onRevise: (milestoneId: string) => void }) {
+  const sent = [...new Set(submissions.map((x) => x.milestoneId))]
+    .flatMap((id) => versionsFor(submissions, id).sent ?? [])
+    .sort((a, b) => (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""));
+  const latest = sent.find(needsRevision) ?? sent[0];
   if (!latest) return <NextStepHint waitingOn="You" detail="Submit your first milestone when it's ready. Your mentor reviews it next." />;
-  const needsRevision = latest.status === "revision_requested" || latest.mentorReview?.status === "revision_requested" || latest.organizationDecision?.status === "revisions_requested";
-  if (needsRevision) {
-    const feedback = latest.organizationDecision?.status === "revisions_requested" ? latest.organizationDecision.feedback : latest.mentorReview?.feedback;
+  const rejected = latest.organizationDecision?.status === "rejected";
+  if (needsRevision(latest) || rejected) {
+    const fromOrganization = rejected || latest.organizationDecision?.status === "revisions_requested";
+    const feedback = fromOrganization ? latest.organizationDecision?.feedback : latest.mentorReview?.feedback;
     return (
       <div role="status" className="space-y-3 rounded-[var(--radius-card)] border border-warning/30 bg-warning-bg p-4">
-        <p className="text-sm font-semibold text-warning-text">Revision requested on {latest.milestoneTitle}</p>
-        {feedback && <blockquote className="rounded-lg border-l-2 border-warning bg-surface px-3 py-2 text-sm text-ink-700">&ldquo;{feedback}&rdquo;</blockquote>}
-        <Button size="sm" onClick={onRevise}>Revise and resubmit</Button>
+        <p className="text-sm font-semibold text-warning-text">
+          {rejected ? "The organisation didn't accept" : `${fromOrganization ? "The organisation" : "Your mentor"} asked for changes to`} {latest.milestoneTitle}, version {latest.revisionNumber}
+        </p>
+        {feedback && <blockquote className="whitespace-pre-wrap rounded-lg border-l-2 border-warning bg-surface px-3 py-2 text-sm text-ink-700">&ldquo;{feedback}&rdquo;</blockquote>}
+        {canSubmit
+          ? <Button size="sm" onClick={() => onRevise(latest.milestoneId)}>Send a revision</Button>
+          : <p className="text-sm text-ink-700">A new version can be sent while your participation is active.</p>}
       </div>
     );
   }
-  if (latest.organizationDecision?.status === "accepted") return <NextStepHint tone="gold" waitingOn="You" detail={`${latest.milestoneTitle} was accepted. Carry on with the next milestone, or tell the organisation you're done.`} />;
-  if (latest.status === "submitted" && !latest.mentorReview) return <NextStepHint waitingOn="Your mentor's review" detail={`${latest.milestoneTitle} · you'll see their feedback here`} />;
-  if (latest.status === "submitted" || latest.mentorReview) return <NextStepHint waitingOn="The organisation's review" detail="Your mentor has reviewed it. The organisation decides next." />;
-  return null;
+  if (isAccepted(latest)) return <NextStepHint tone="gold" waitingOn="You" detail={`${latest.milestoneTitle} was accepted. Carry on with the next milestone, or tell the organisation you're done.`} />;
+  if (!latest.mentorReview) return <NextStepHint waitingOn="Your mentor's review" detail={`${latest.milestoneTitle} · you'll see their feedback here`} />;
+  if (latest.mentorReview.status === "unable_to_assess") return <NextStepHint waitingOn="Your mentor" detail="Your mentor couldn't assess this version. Read their feedback under Submissions, then send a revision or talk to them." />;
+  return <NextStepHint waitingOn="The organisation's review" detail="Your mentor has reviewed it. The organisation decides next." />;
+}
+
+/** One side's current view of a version, with anything a correction replaced kept underneath. */
+function ReviewCard({ title, emptyLabel, review, replaced }: { title: string; emptyLabel: string; review?: SubmissionReview; replaced: SubmissionReview[] }) {
+  return (
+    <div className="space-y-2 rounded-xl border border-line bg-canvas p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h5 className="font-semibold text-ink-900">{title}</h5>
+        {review ? <StatusBadge status={review.status} /> : <span className="text-xs text-ink-500">{emptyLabel}</span>}
+      </div>
+      {review && <>
+        <p className="text-xs text-ink-500">{review.reviewerName} · {shortDate(review.reviewedAt)}</p>
+        <p className="whitespace-pre-wrap text-ink-700">{review.feedback}</p>
+        {review.correctionReason && <p className="whitespace-pre-wrap text-xs text-ink-500">Corrected: {review.correctionReason}</p>}
+      </>}
+      {replaced.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-xs font-medium text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-600">Before the correction ({replaced.length})</summary>
+          <ul className="mt-2 space-y-2">
+            {replaced.map((r) => (
+              <li key={r.id} className="border-l-2 border-line-strong pl-3 text-ink-500">
+                <p className="text-xs">{r.status.replaceAll("_", " ")} · {shortDate(r.reviewedAt)} · replaced</p>
+                <p className="whitespace-pre-wrap">{r.feedback}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function shortDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function StudentParticipationWorkspaceView({ participationId }: WorkspaceProps) {
@@ -154,6 +214,38 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
   const [reportDetails, setReportDetails] = useState("");
   const [activeReportTicket, setActiveReportTicket] = useState<string | null>(null);
 
+  const filledFor = useRef<string | undefined>(undefined);
+  const selected = versionsFor(workspace.submissions, selectedMilestoneId || workspace.currentMilestoneId);
+  const selectedAccepted = !preview && isAccepted(selected.sent);
+
+  /** A revision starts from the last version, so the student edits rather than retypes. */
+  const startFrom = (milestoneId: string) => {
+    setSelectedMilestoneId(milestoneId);
+    // Keep what's already typed if the student is reopening the same milestone.
+    if (preview || (filledFor.current === milestoneId && (workSummary || contributionStatement))) return;
+    const { draft, sent } = versionsFor(workspace.submissions, milestoneId);
+    const source = draft ?? sent;
+    const links = [...(draft?.links.length ? draft.links : sent?.links ?? [])];
+    const take = (label: string) => {
+      const index = links.findIndex((l) => l.label === label);
+      return index < 0 ? undefined : links.splice(index, 1)[0]?.url;
+    };
+    const code = take("Repository evidence");
+    const demo = take("Document evidence");
+    setGithubPrUrl(code ?? links.shift()?.url ?? "");
+    setDemoOrDocUrl(demo ?? links.shift()?.url ?? "");
+    setWorkSummary(source?.summary ?? "");
+    setContributionStatement(source?.contributionStatement ?? "");
+    filledFor.current = milestoneId;
+    savedSubmission.current = undefined;
+  };
+
+  const openSubmit = (milestoneId = selectedMilestoneId || workspace.currentMilestoneId) => {
+    setActionError("");
+    startFrom(milestoneId);
+    setIsSubmitModalOpen(true);
+  };
+
   // Reset to initial synthetic state
   const handleResetWorkspace = () => {
     if (!preview) { void live.reload().catch(() => {}); return; }
@@ -193,7 +285,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
         await saveEvidence(api, participationId, Number(milestone), workSummary.trim(), contributionStatement.trim(),
           [{label:"Repository evidence",url:githubPrUrl.trim()},{label:"Document evidence",url:demoOrDocUrl.trim()}].filter(l => l.url),
           savedSubmission.current, id => { savedSubmission.current = id; });
-        await live.reload(); savedSubmission.current = undefined;
+        await live.reload(); savedSubmission.current = undefined; filledFor.current = undefined;
         setIsSubmitModalOpen(false); setWorkSummary(""); setContributionStatement(""); setGithubPrUrl(""); setDemoOrDocUrl("");
         setActiveTab("submissions"); setSubmissionSuccessFeedback("Evidence submission confirmed by the API. Mentor assessment and organization acceptance remain separate.");
       } catch (e) { setActionError(e instanceof Error ? e.message : "Evidence could not be confirmed. Your draft can be retried."); }
@@ -426,7 +518,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
               <button
                 type="button"
                 disabled={!preview && !workspace.canSubmit}
-                onClick={() => setIsSubmitModalOpen(true)}
+                onClick={() => openSubmit()}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-teal-800 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-teal-900 transition focus-visible:outline-2 focus-visible:outline-teal-800"
               >
                 <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -477,7 +569,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
           </div>
         </div>
 
-        {!preview && <WorkspaceNextStep submissions={workspace.submissions} onRevise={() => setIsSubmitModalOpen(true)} />}
+        {!preview && <WorkspaceNextStep submissions={workspace.submissions} canSubmit={Boolean(workspace.canSubmit)} onRevise={openSubmit} />}
 
         {/* Tabs */}
         <div className="flex items-center gap-1 sm:gap-2 border-b border-slate-200 overflow-x-auto pb-px">
@@ -536,10 +628,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
                 <div className="pt-2 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedMilestoneId(currentMilestone.id);
-                      setIsSubmitModalOpen(true);
-                    }}
+                    onClick={() => openSubmit(currentMilestone.id)}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-teal-800 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-teal-900 transition"
                   >
                     <span>Submit Evidence for Milestone {currentMilestone.order}</span>
@@ -701,7 +790,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
               <button
                 type="button"
                 disabled={!preview && !workspace.canSubmit}
-                onClick={() => setIsSubmitModalOpen(true)}
+                onClick={() => openSubmit()}
                 className="inline-flex items-center gap-1.5 self-start rounded-lg bg-teal-800 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-teal-900 transition"
               >
                 + Submit Milestone Evidence
@@ -800,10 +889,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
                       {isInProgress && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setSelectedMilestoneId(m.id);
-                            setIsSubmitModalOpen(true);
-                          }}
+                          onClick={() => openSubmit(m.id)}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-teal-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-900 transition shadow-2xs"
                         >
                           <span>Submit Evidence for Milestone {m.order}</span>
@@ -849,10 +935,10 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
               <button
                 type="button"
                 disabled={!preview && !workspace.canSubmit}
-                onClick={() => setIsSubmitModalOpen(true)}
+                onClick={() => openSubmit()}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-teal-800 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-teal-900 transition shrink-0"
               >
-                + New Submission Revision
+                + Submit work
               </button>
             </div>
 
@@ -862,7 +948,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
                 <button
                   type="button"
                   disabled={!preview && !workspace.canSubmit}
-                onClick={() => setIsSubmitModalOpen(true)}
+                onClick={() => openSubmit()}
                   className="text-xs font-semibold text-teal-800 underline"
                 >
                   Submit your first milestone
@@ -870,49 +956,49 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
               </div>
             ) : (
               <div className="space-y-6">
-                {workspace.submissions.map((sub) => (
-                  <div
+                {[...workspace.submissions]
+                  .sort((a, b) => a.milestoneId.localeCompare(b.milestoneId, undefined, { numeric: true }) || b.revisionNumber - a.revisionNumber)
+                  .map((sub) => {
+                  const { sent } = versionsFor(workspace.submissions, sub.milestoneId);
+                  const isLatest = sent?.id === sub.id;
+                  const replaced = sub.replacedReviews ?? [];
+                  return (
+                  <article
                     key={sub.id}
+                    aria-label={`${sub.milestoneTitle}, version ${sub.revisionNumber}`}
                     className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-5"
                   >
                     {/* Header */}
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-slate-100 pb-3">
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-slate-900">
-                            {sub.milestoneTitle}
-                          </span>
-                          <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                            Revision v{sub.revisionNumber}
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                              sub.status === "accepted"
-                                ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                                : "bg-amber-50 text-amber-900 border border-amber-200"
-                            }`}
-                          >
-                            {sub.status.replace("_", " ")}
-                          </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="text-sm font-bold text-slate-900">
+                            {sub.milestoneTitle} · Version {sub.revisionNumber}
+                          </h4>
+                          <StatusBadge status={isAccepted(sub) ? "accepted" : sub.status} label={sub.status === "draft" ? "Not sent yet" : undefined} />
                         </div>
-                        <div className="text-[11px] text-slate-500">
-                          Submitted on {sub.submittedAt}
-                        </div>
+                        <p className="text-xs text-slate-500">
+                          {sub.submittedAt ? `Sent on ${shortDate(sub.submittedAt)}` : "Only you can act on this draft"}
+                          {sent && sent.revisionNumber > sub.revisionNumber && ` · Earlier version, replaced by version ${sent.revisionNumber}`}
+                        </p>
                       </div>
+                      {isLatest && !isAccepted(sub) && (preview || workspace.canSubmit) && (
+                        <Button size="sm" variant="secondary" onClick={() => openSubmit(sub.milestoneId)}>Send a revision</Button>
+                      )}
                     </div>
 
                     {/* Summary and Contribution Statement */}
                     <div className="space-y-3 text-xs">
                       <div>
                         <span className="font-bold text-slate-800">What you did:</span>
-                        <p className="mt-1 text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">
+                        <p className="mt-1 whitespace-pre-wrap text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">
                           {sub.summary}
                         </p>
                       </div>
 
                       <div>
                         <span className="font-bold text-slate-800">Your part:</span>
-                        <p className="mt-1 text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">
+                        <p className="mt-1 whitespace-pre-wrap text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">
                           {sub.contributionStatement}
                         </p>
                       </div>
@@ -939,58 +1025,16 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
                       )}
                     </div>
 
-                    {/* SEPARATE REVIEWS (Invariant STU-07: Mentor & Org distinction) */}
-                    <div className="grid gap-4 md:grid-cols-2 pt-2 border-t border-slate-100">
-                      {/* Review Card 1: Mentor Technical Review */}
-                      <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-4 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-teal-900">
-                            1. Mentor Technical Assessment
-                          </span>
-                          <span className="text-[10px] font-semibold text-teal-800 bg-white px-2 py-0.5 rounded border border-teal-200">
-                            {sub.mentorReview ? sub.mentorReview.status.replaceAll("_", " ") : "Not assessed"}
-                          </span>
-                        </div>
-
-                        <div className="text-xs font-bold text-slate-800">
-                          Assessor: {sub.mentorReview?.reviewerName}
-                        </div>
-
-                        <p className="text-xs text-slate-600 leading-relaxed italic bg-white p-2.5 rounded-md border border-teal-100">
-                          “{sub.mentorReview?.feedback}”
-                        </p>
-
-                        <div className="text-[10px] text-slate-400">
-                          Reviewed: {sub.mentorReview?.reviewedAt}
-                        </div>
+                    {/* The mentor's assessment and the organisation's decision stay separate. */}
+                    {sub.status !== "draft" && (
+                      <div className="grid gap-4 md:grid-cols-2 pt-2 border-t border-slate-100">
+                        <ReviewCard title="Mentor assessment" emptyLabel="Not assessed" review={sub.mentorReview} replaced={replaced.filter((r) => r.reviewerType === "mentor")} />
+                        <ReviewCard title="Organisation decision" emptyLabel="No decision" review={sub.organizationDecision} replaced={replaced.filter((r) => r.reviewerType === "organization")} />
                       </div>
-
-                      {/* Review Card 2: Organization Decision */}
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
-                            2. Organization Milestone Decision
-                          </span>
-                          <span className="text-[10px] font-semibold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200">
-                            {sub.organizationDecision ? sub.organizationDecision.status.replaceAll("_", " ") : "No decision"}
-                          </span>
-                        </div>
-
-                        <div className="text-xs font-bold text-slate-800">
-                          Approver: {sub.organizationDecision?.reviewerName}
-                        </div>
-
-                        <p className="text-xs text-slate-600 leading-relaxed italic bg-white p-2.5 rounded-md border border-slate-200/60">
-                          “{sub.organizationDecision?.feedback}”
-                        </p>
-
-                        <div className="text-[10px] text-slate-400">
-                          Recorded: {sub.organizationDecision?.reviewedAt}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                    )}
+                  </article>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1161,20 +1205,22 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
       {/* EVIDENCE SUBMISSION MODAL (STU-08) */}
       {isSubmitModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-fade-in">
-          <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+          <div role="dialog" aria-modal="true" aria-label="Send your work" onKeyDown={(e) => { if (e.key === "Escape") setIsSubmitModalOpen(false); }} className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-bold text-slate-900">
-                    Submit your work
+                    {selected.sent ? `Send version ${selected.draft?.revisionNumber ?? selected.sent.revisionNumber + 1}` : "Submit your work"}
                   </h3>
                   <span className="text-[10px] font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
                     For mentor review
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Describe what you did and add links. Your mentor reviews it, then the organisation.
+                  {selected.sent
+                    ? "This starts from your last version. Say what you changed. Earlier versions and their reviews stay on record."
+                    : "Describe what you did and add links. Your mentor reviews it, then the organisation."}
                 </p>
               </div>
 
@@ -1204,12 +1250,13 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
             <form onSubmit={handleSubmitEvidence} className="space-y-4">
               {actionError && <p role="alert" className="text-red-700">{actionError}</p>}
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="work-milestone" className="block text-xs font-semibold text-slate-700">
                   Milestone *
                 </label>
                 <select
+                  id="work-milestone"
                   value={selectedMilestoneId || workspace.currentMilestoneId}
-                  onChange={(e) => setSelectedMilestoneId(e.target.value)}
+                  onChange={(e) => startFrom(e.target.value)}
                   className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-teal-800 focus:ring-1 focus:ring-teal-800"
                 >
                   {workspace.milestones.map((m) => (
@@ -1221,10 +1268,11 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="work-summary" className="block text-xs font-semibold text-slate-700">
                   What you did *
                 </label>
                 <textarea
+                  id="work-summary"
                   rows={3}
                   value={workSummary}
                   onChange={(e) => setWorkSummary(e.target.value)}
@@ -1235,10 +1283,11 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="work-contribution" className="block text-xs font-semibold text-slate-700">
                   Your part in it *
                 </label>
                 <textarea
+                  id="work-contribution"
                   rows={2}
                   value={contributionStatement}
                   onChange={(e) => setContributionStatement(e.target.value)}
@@ -1250,10 +1299,11 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label htmlFor="work-code" className="block text-xs font-semibold text-slate-700">
                     Code link (optional)
                   </label>
                   <input
+                    id="work-code"
                     type="url"
                     value={githubPrUrl}
                     onChange={(e) => setGithubPrUrl(e.target.value)}
@@ -1263,10 +1313,11 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label htmlFor="work-demo" className="block text-xs font-semibold text-slate-700">
                     Demo or file link (optional)
                   </label>
                   <input
+                    id="work-demo"
                     type="url"
                     value={demoOrDocUrl}
                     onChange={(e) => setDemoOrDocUrl(e.target.value)}
@@ -1275,6 +1326,12 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
                   />
                 </div>
               </div>
+
+              {selectedAccepted && (
+                <p role="status" className="rounded-lg border border-line bg-canvas p-3 text-xs text-ink-700">
+                  The organisation has accepted version {selected.sent?.revisionNumber} of this milestone, so a new version can&apos;t be sent. If more changes are needed, ask the organisation to change its decision first.
+                </p>
+              )}
 
               {/* Form Actions */}
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
@@ -1288,7 +1345,7 @@ export function StudentParticipationWorkspaceView({ participationId }: Workspace
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || (!preview && (!workspace.milestones.length || !workspace.canSubmit))}
+                  disabled={isSubmitting || selectedAccepted || (!preview && (!workspace.milestones.length || !workspace.canSubmit))}
                   className="inline-flex items-center gap-2 rounded-lg bg-teal-800 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-teal-900 transition disabled:opacity-70"
                 >
                   {isSubmitting ? (

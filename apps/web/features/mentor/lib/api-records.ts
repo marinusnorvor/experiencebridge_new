@@ -44,7 +44,8 @@ export async function loadMentorParticipation(
       return res.data ?? [];
     })
   );
-  const allMentorReviews = reviewsBySub.flat();
+  // Reviews a correction has replaced stay on record but no longer count.
+  const allMentorReviews = reviewsBySub.flat().filter((r) => r.is_current !== false);
 
   const activeMilestoneIndex = snapshot.scope.milestones.findIndex(
     (m, idx) => !submissionsList.some((s) => s.milestone_index === idx && s.status === "submitted")
@@ -141,6 +142,8 @@ export async function loadMentorDashboard(api: PortalApi): Promise<MentorDashboa
         .filter(
           (s) =>
             s.status === "submitted" &&
+            // Only the latest version sent can be reviewed.
+            !milestone.submissions.some((n) => n.status !== "draft" && n.revisionNumber > s.revisionNumber) &&
             !assignment.mentorReviews.some((r) => r.submissionId === s.id)
         )
         .map((s) => ({
