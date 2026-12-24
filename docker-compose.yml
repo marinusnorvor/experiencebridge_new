@@ -1,0 +1,9 @@
+# Local Postgres for development and tests. Holds throwaway data only, so it has no password.
+services:
+  db:
+    image: postgres:18
+    ports:
+      - "127.0.0.1:55432:5432"
+    environment:
+      POSTGRES_DB: experiencebridge
+      POSTGRES_HOST_AUTH_METHOD: trust
