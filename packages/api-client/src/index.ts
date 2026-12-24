@@ -18,6 +18,7 @@ export type ProjectRead = components["schemas"]["ProjectRead"];
 export type ProjectPage = components["schemas"]["ProjectPage"];
 export type ProjectCreate = components["schemas"]["ProjectCreate"];
 export type ProjectReviewItem = components["schemas"]["ProjectReviewItem"];
+export type ModerationSummary = components["schemas"]["ModerationSummary"];
 export type TermsRead = components["schemas"]["TermsRead"];
 export type TermsCreate = components["schemas"]["TermsCreate"];
 export type DecisionInput = components["schemas"]["DecisionInput"];

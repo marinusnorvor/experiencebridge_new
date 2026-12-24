@@ -224,6 +224,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all users with roles and status (platform_admin required) */
+        get: operations["admin_list_users_api_v1_admin_users_get"];
+        put?: never;
+        /** Create a new user account with credentials and role (platform_admin required) */
+        post: operations["admin_create_user_api_v1_admin_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grant a global role to an existing user (platform_admin required) */
+        post: operations["admin_grant_user_role_api_v1_admin_users__user_id__roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a global role from a user (platform_admin required) */
+        delete: operations["admin_revoke_user_role_api_v1_admin_users__user_id__roles__role__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations": {
         parameters: {
             query?: never;
@@ -1345,6 +1397,30 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** AdminCreateUserRequest */
+        AdminCreateUserRequest: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Role
+             * @default platform_admin
+             */
+            role: ("student" | "mentor_candidate" | "platform_admin") | null;
+        };
+        /** AdminGrantRoleRequest */
+        AdminGrantRoleRequest: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "student" | "mentor_candidate" | "platform_admin";
+            /** Reason */
+            reason?: string | null;
+        };
         /** AdminParticipationOversight */
         AdminParticipationOversight: {
             /**
@@ -2057,6 +2133,18 @@ export interface components {
              */
             due_on: string;
         };
+        /** ModerationSummary */
+        ModerationSummary: {
+            /** Decision */
+            decision: string;
+            /** Explanation */
+            explanation: string;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+        };
         /** OfferAccept */
         OfferAccept: {
             /**
@@ -2500,6 +2588,18 @@ export interface components {
             due_on: string;
             /** Milestones */
             milestones: components["schemas"]["MilestoneInput"][];
+            /** Intended Users */
+            intended_users?: string | null;
+            /** Success Outcome */
+            success_outcome?: string | null;
+            /** Skills */
+            skills?: string[];
+            /** Difficulty */
+            difficulty?: ("Foundation" | "Intermediate" | "Advanced") | null;
+            /** Eligibility */
+            eligibility?: string | null;
+            /** Required Evidence */
+            required_evidence?: string | null;
         };
         /** ProjectPage */
         ProjectPage: {
@@ -2561,6 +2661,7 @@ export interface components {
             project_manager_user_id?: string | null;
             /** Org Reviewer User Id */
             org_reviewer_user_id?: string | null;
+            latest_moderation?: components["schemas"]["ModerationSummary"] | null;
         };
         /** ProjectReviewItem */
         ProjectReviewItem: {
@@ -2568,6 +2669,14 @@ export interface components {
             terms?: components["schemas"]["TermsRead"] | null;
             /** Organization Name */
             organization_name?: string | null;
+            organization?: components["schemas"]["ReviewOrganization"] | null;
+            org_reviewer?: components["schemas"]["ReviewPerson"] | null;
+            project_manager?: components["schemas"]["ReviewPerson"] | null;
+            /**
+             * Moderation History
+             * @default []
+             */
+            moderation_history: components["schemas"]["ModerationSummary"][];
         };
         /** ProjectReviewPage */
         ProjectReviewPage: {
@@ -2606,6 +2715,37 @@ export interface components {
             token: string;
             /** New Password */
             new_password: string;
+        };
+        /** ReviewOrganization */
+        ReviewOrganization: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+            /** Description */
+            description: string;
+            /** Verification Status */
+            verification_status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ReviewPerson */
+        ReviewPerson: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email?: string | null;
         };
         /**
          * StudentProfileProjectDTO
@@ -3354,6 +3494,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudentProfileRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_users_api_v1_admin_users_get: {
+        parameters: {
+            query?: {
+                role?: ("student" | "mentor_candidate" | "platform_admin") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOversightPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_create_user_api_v1_admin_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCreateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOversight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_grant_user_role_api_v1_admin_users__user_id__roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminGrantRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOversight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_revoke_user_role_api_v1_admin_users__user_id__roles__role__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOversight"];
                 };
             };
             /** @description Validation Error */

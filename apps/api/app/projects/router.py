@@ -16,7 +16,7 @@ from app.identity.service import get_active_role_grants
 from app.organizations.models import Organization, OrganizationMembership
 from app.projects.models import ModerationDecision, Project, TermsVersion
 from app.projects.schemas import (
-    DecisionInput, Empty, OrganizationCreate, ProjectCreate, RequiredReason, SubmitProject, TermsCreate,
+    OPTIONAL_PLANNING_FIELDS, DecisionInput, Empty, OrganizationCreate, ProjectCreate, RequiredReason, SubmitProject, TermsCreate,
     OrganizationRead, OrganizationPage, ProjectRead, ProjectPage, TermsRead, ProjectReviewPage,
     AdminStats, AuditLogPage, AdminUserOversightPage, AdminApplicationOversightPage, AdminParticipationOversightPage,
     AdminProjectPage, OrganizationStatus, ProjectStatus, ApplicationStatus, ParticipationStatus, GlobalRole,
@@ -73,10 +73,18 @@ def require_admin(user):
         fail("FORBIDDEN", "An active platform administrator is required.", 403)
 
 
-def independent_admin(db, org, user):
+INDEPENDENCE_MESSAGES = {
+    "organization": "You can't review this organisation because your account created it or belongs to it. "
+                    "Another administrator must review it.",
+    "project": "You can't review this project because your account created its organisation or belongs to it. "
+               "Another administrator must review it.",
+}
+
+
+def independent_admin(db, org, user, subject="organization"):
     require_admin(user)
     if org.created_by_user_id == user.id or membership(db, org.id, user.id):
-        fail("FORBIDDEN", "An independent administrator must moderate this organization.", 403)
+        fail("FORBIDDEN", INDEPENDENCE_MESSAGES[subject], 403)
 
 
 def serialize(record):
@@ -383,6 +391,9 @@ def admin_oversight_participations(
 
 def project_values(body):
     values = body.model_dump(mode="json")
+    for key in OPTIONAL_PLANNING_FIELDS:
+        if values.get(key) in (None, "", []):
+            values.pop(key, None)
     scope = {k: v for k, v in values.items() if k not in {"title", "description", "capacity", "org_reviewer_user_id"}}
     for milestone in scope["milestones"]:
         milestone["id"] = str(uuid4())
@@ -440,6 +451,7 @@ def organization_projects(org_id: UUID, response: Response, db: DB, user: Actor)
     response.headers["Cache-Control"] = "no-store, private"
     result = page(db.scalars(select(Project).where(Project.organization_id == org_id).order_by(Project.created_at.desc())).all())
     add_published_terms_ids(db, result["items"], include_submitted=True)
+    add_latest_moderation(db, result["items"])
     return result
 
 
@@ -477,6 +489,27 @@ def add_published_terms_ids(db, items, include_submitted=False):
             item["submitted_terms_version_id"] = sub_terms.get(str(item["id"]))
 
 
+def moderation_summaries(db, project_ids):
+    """Moderation history per project, newest first: decision, reason and time only (no admin identity)."""
+    if not project_ids:
+        return {}
+    rows = db.scalars(select(ModerationDecision).where(ModerationDecision.project_id.in_(project_ids))
+                      .order_by(ModerationDecision.created_at.desc(), ModerationDecision.id)).all()
+    result = {}
+    for row in rows:
+        result.setdefault(str(row.project_id), []).append(
+            {"decision": row.decision, "explanation": row.explanation, "decided_at": row.created_at})
+    return result
+
+
+def add_latest_moderation(db, items):
+    """Org members see the latest admin decision and its reason on their own projects."""
+    history = moderation_summaries(db, [UUID(str(item["id"])) for item in items])
+    for item in items:
+        decisions = history.get(str(item["id"]))
+        item["latest_moderation"] = decisions[0] if decisions else None
+
+
 def public_project(project):
     return {k: v for k, v in serialize(project).items() if k not in {"project_manager_user_id", "org_reviewer_user_id"}}
 
@@ -493,6 +526,8 @@ def get_project(project_id: UUID, response: Response, db: DB, user: Actor):
     else:
         fail("NOT_FOUND", "Project unavailable.", 404)
     add_published_terms_ids(db, [result], include_submitted=is_org_member)
+    if is_org_member:
+        add_latest_moderation(db, [result])
     headers(response, project)
     return result
 
@@ -546,7 +581,7 @@ def submit_project(project_id: UUID, body: SubmitProject, request: Request, resp
             fail("INVALID_STATE", "Only a draft can be submitted.")
         org = read_record(db, Organization, project.organization_id)
         if org.verification_status != "verified":
-            fail("ORG_NOT_VERIFIED", "An independent administrator must review the synthetic organization first.")
+            fail("ORG_NOT_VERIFIED", "Your organisation must be verified by an administrator before you can submit projects for review.")
         check_reviewer(db, org.id, project.org_reviewer_user_id)
         terms = read_record(db, TermsVersion, body.terms_version_id)
         if terms.project_id != project_id:
@@ -567,19 +602,37 @@ def submit_project(project_id: UUID, body: SubmitProject, request: Request, resp
 def project_queue(response: Response, db: DB, user: Actor):
     require_admin(user)
     response.headers["Cache-Control"] = "no-store, private"
-    rows = db.execute(select(Project, Organization.display_name).join(
+    rows = db.execute(select(Project, Organization).join(
         Organization, Organization.id == Project.organization_id
     ).where(Project.status == "pending_review").order_by(Project.created_at, Project.id)).all()
-    return {"items": [{"project": serialize(p), "organization_name": org_name, "terms": serialize(db.scalar(select(TermsVersion).where(
-        TermsVersion.project_id == p.id, TermsVersion.version_no == p.submitted_terms_version
-    )))} for p, org_name in rows], "next_cursor": None}
+    history = moderation_summaries(db, [p.id for p, _ in rows])
+    user_ids = {p.org_reviewer_user_id for p, _ in rows} | {p.project_manager_user_id for p, _ in rows}
+    people = {u.id: u for u in db.scalars(select(User).where(User.id.in_(user_ids))).all()} if rows else {}
+
+    def person(user_id):
+        found = people.get(user_id)
+        return {"id": found.id, "display_name": found.display_name, "email": found.email} if found else None
+
+    items = []
+    for p, org in rows:
+        terms = db.scalar(select(TermsVersion).where(
+            TermsVersion.project_id == p.id, TermsVersion.version_no == p.submitted_terms_version))
+        items.append({
+            "project": serialize(p), "organization_name": org.display_name,
+            "terms": serialize(terms) if terms else None,
+            "organization": {"id": org.id, "display_name": org.display_name, "description": org.description,
+                             "verification_status": org.verification_status, "created_at": org.created_at},
+            "org_reviewer": person(p.org_reviewer_user_id), "project_manager": person(p.project_manager_user_id),
+            "moderation_history": history.get(str(p.id), []),
+        })
+    return {"items": items, "next_cursor": None}
 
 
 @router.post("/admin/projects/{project_id}/decisions", response_model=ProjectRead)
 def project_decision(project_id: UUID, body: DecisionInput, request: Request, response: Response, db: DB, user: Actor):
     def authorize():
         project = read_record(db, Project, project_id)
-        independent_admin(db, read_record(db, Organization, project.organization_id), user)
+        independent_admin(db, read_record(db, Organization, project.organization_id), user, "project")
     def action():
         project = read_record(db, Project, project_id, True)
         precondition(request, project)
@@ -591,7 +644,7 @@ def project_decision(project_id: UUID, body: DecisionInput, request: Request, re
             fail("TERMS_CHANGED", "Review the exact submitted terms and hash.")
         org = read_record(db, Organization, project.organization_id)
         if org.verification_status != "verified":
-            fail("ORG_NOT_VERIFIED", "Organization moderation is required.")
+            fail("ORG_NOT_VERIFIED", "This organisation isn't verified yet. Verify the organisation before deciding on its projects.")
         check_reviewer(db, org.id, project.org_reviewer_user_id)
         if body.decision == "approve":
             project.published_terms_version = terms.version_no

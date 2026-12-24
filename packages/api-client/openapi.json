@@ -422,6 +422,247 @@
         ]
       }
     },
+    "/api/v1/admin/users": {
+      "get": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "List all users with roles and status (platform_admin required)",
+        "operationId": "admin_list_users_api_v1_admin_users_get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "student",
+                    "mentor_candidate",
+                    "platform_admin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOversightPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "Create a new user account with credentials and role (platform_admin required)",
+        "operationId": "admin_create_user_api_v1_admin_users_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateUserRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOversight"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{user_id}/roles": {
+      "post": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "Grant a global role to an existing user (platform_admin required)",
+        "operationId": "admin_grant_user_role_api_v1_admin_users__user_id__roles_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminGrantRoleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOversight"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{user_id}/roles/{role}": {
+      "delete": {
+        "tags": [
+          "Identity & Authorization"
+        ],
+        "summary": "Revoke a global role from a user (platform_admin required)",
+        "operationId": "admin_revoke_user_role_api_v1_admin_users__user_id__roles__role__delete",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserOversight"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations": {
       "post": {
         "tags": [
@@ -4199,6 +4440,84 @@
         ],
         "title": "AdminApplicationOversightPage"
       },
+      "AdminCreateUserRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password"
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Display Name"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "student",
+                  "mentor_candidate",
+                  "platform_admin"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role",
+            "default": "platform_admin"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "display_name"
+        ],
+        "title": "AdminCreateUserRequest"
+      },
+      "AdminGrantRoleRequest": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "mentor_candidate",
+              "platform_admin"
+            ],
+            "title": "Role"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "AdminGrantRoleRequest"
+      },
       "AdminParticipationOversight": {
         "properties": {
           "id": {
@@ -4560,8 +4879,8 @@
           },
           "weekly_minutes_available": {
             "type": "integer",
-            "maximum": 10080.0,
-            "exclusiveMinimum": 0.0,
+            "maximum": 10080,
+            "exclusiveMinimum": 0,
             "title": "Weekly Minutes Available"
           }
         },
@@ -5547,8 +5866,8 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 5.0,
-                "minimum": 1.0
+                "maximum": 5,
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -5691,8 +6010,8 @@
           },
           "weekly_review_capacity": {
             "type": "integer",
-            "maximum": 50.0,
-            "minimum": 1.0,
+            "maximum": 50,
+            "minimum": 1,
             "title": "Weekly Review Capacity"
           },
           "directory_opt_in": {
@@ -5930,6 +6249,30 @@
           "due_on"
         ],
         "title": "MilestoneInput"
+      },
+      "ModerationSummary": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Decided At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "explanation",
+          "decided_at"
+        ],
+        "title": "ModerationSummary"
       },
       "OfferAccept": {
         "properties": {
@@ -6848,8 +7191,8 @@
           },
           "capacity": {
             "type": "integer",
-            "maximum": 100.0,
-            "minimum": 1.0,
+            "maximum": 100,
+            "minimum": 1,
             "title": "Capacity"
           },
           "org_reviewer_user_id": {
@@ -6871,8 +7214,8 @@
           },
           "estimated_minutes": {
             "type": "integer",
-            "maximum": 100000.0,
-            "exclusiveMinimum": 0.0,
+            "maximum": 100000,
+            "exclusiveMinimum": 0,
             "title": "Estimated Minutes"
           },
           "start_on": {
@@ -6893,6 +7236,80 @@
             "maxItems": 30,
             "minItems": 1,
             "title": "Milestones"
+          },
+          "intended_users": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intended Users"
+          },
+          "success_outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Outcome"
+          },
+          "skills": {
+            "items": {
+              "type": "string",
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Skills"
+          },
+          "difficulty": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Foundation",
+                  "Intermediate",
+                  "Advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty"
+          },
+          "eligibility": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligibility"
+          },
+          "required_evidence": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Evidence"
           }
         },
         "additionalProperties": false,
@@ -7075,6 +7492,16 @@
               }
             ],
             "title": "Org Reviewer User Id"
+          },
+          "latest_moderation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModerationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7119,6 +7546,44 @@
               }
             ],
             "title": "Organization Name"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewOrganization"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "org_reviewer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moderation_history": {
+            "items": {
+              "$ref": "#/components/schemas/ModerationSummary"
+            },
+            "type": "array",
+            "title": "Moderation History",
+            "default": []
           }
         },
         "type": "object",
@@ -7247,6 +7712,71 @@
           "new_password"
         ],
         "title": "ResetBody"
+      },
+      "ReviewOrganization": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "verification_status": {
+            "type": "string",
+            "title": "Verification Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "description",
+          "verification_status",
+          "created_at"
+        ],
+        "title": "ReviewOrganization"
+      },
+      "ReviewPerson": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "ReviewPerson"
       },
       "StudentProfileProjectDTO": {
         "properties": {
@@ -7466,15 +7996,15 @@
           },
           "graduation_year": {
             "type": "integer",
-            "maximum": 2100.0,
-            "minimum": 1950.0,
+            "maximum": 2100,
+            "minimum": 1950,
             "title": "Graduation Year",
             "default": 2026
           },
           "weekly_hours_available": {
             "type": "integer",
-            "maximum": 80.0,
-            "minimum": 1.0,
+            "maximum": 80,
+            "minimum": 1,
             "title": "Weekly Hours Available",
             "default": 10
           },
@@ -7602,7 +8132,7 @@
         "properties": {
           "milestone_index": {
             "type": "integer",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Milestone Index"
           },
           "summary": {
@@ -7839,7 +8369,7 @@
             "anyOf": [
               {
                 "type": "number",
-                "exclusiveMinimum": 0.0
+                "exclusiveMinimum": 0
               },
               {
                 "type": "string"
