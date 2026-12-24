@@ -4,6 +4,12 @@ from app.assessments.models import Submission, MentorReview, OrganizationReview
 from app.core.commands import fail
 
 SENT = ("submitted", "revision_requested")
+ENDED = {"completed", "partially_completed", "withdrawn", "cancelled"}
+
+
+def require_not_ended(part):
+    if part.status in ENDED:
+        fail("INVALID_STATE", "This participation has ended, so its work can no longer be reviewed.")
 
 
 def current_review(db, model, submission_id):

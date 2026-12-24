@@ -32,6 +32,7 @@ from app.core.commands import audit, ensure_utc, execute, fail, precondition
 from app.database.session import get_db
 from app.identity.dependencies import get_current_user
 from app.identity.models import User
+from app.organizations.models import Organization
 from app.projects.models import Project, TermsVersion
 from app.core.access import (
     command_response,
@@ -131,8 +132,16 @@ def submit_application(
     user: Actor,
 ):
     def action():
-        project = read_record(db, Project, project_id, lock=True)  # so a hold can't land halfway through
+        # Locked so an application can't slip in while the project is paused, closed or cancelled.
+        project = read_record(db, Project, project_id, lock=True)
         refuse_if_on_hold(project)
+        # Checked before the version so the student is told why, not just to refresh.
+        if project.status == "closed_to_applications":
+            fail("INVALID_STATE", "This project is closed to new applications.")
+        if project.status == "cancelled":
+            fail("INVALID_STATE", "This project was cancelled and isn't taking applications.")
+        if read_record(db, Organization, project.organization_id).verification_status != "verified":
+            fail("INVALID_STATE", "This organisation is being checked again, so it can't take applications right now.")
         precondition(request, project)
         if project.status != "open":
             fail("INVALID_STATE", "Applications can only be submitted to open projects.")
@@ -531,6 +540,8 @@ def accept_offer(
 
         project = read_record(db, Project, offer.project_id, lock=True)
         refuse_if_on_hold(project)
+        if project.status not in {"open", "closed_to_applications"}:
+            fail("INVALID_STATE", "This project is no longer taking on students.")
         active_parts, _ = check_capacity(db, project)
         if active_parts >= project.capacity:
             fail("CAPACITY_EXCEEDED", "Project capacity exceeded.")

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { requireData, usePortalResource } from "@/lib/api/use-portal-resource";
 import { useOrganizationDemo } from "../hooks/organization-demo-context";
 import { OrganizationTeamLive } from "./organization-team-live";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ActionLink, Badge, Button, Field, Modal, PortalPage, portalStyles as s } from "../components/ui/portal-ui";
 
 export function OrganizationWorkspaceLive({ id }: { id: string }) {
@@ -40,7 +41,8 @@ export function OrganizationWorkspaceLive({ id }: { id: string }) {
   }
   return <PortalPage title={view?.title ?? "Project workspace"} description="Project progress, people and recorded evidence." action={<ActionLink href={`/organization/projects/${id}`}>Read the brief</ActionLink>}>
     {(live.error || error) && <p role="alert" className={s.feedback}>{live.error || error}</p>}{message && <p role="status" className={s.feedback}>{message}</p>}
-    <div className={s.workspaceHeader}><Badge>{live.data?.project.status ?? "Loading"}</Badge><div className={s.actions}><Button disabled={busy} onClick={() => void live.reload().catch(() => {})}>Refresh status</Button>{live.data && ["open","closed_to_applications"].includes(live.data.project.status) && <Button primary onClick={() => setAction({kind:"start"})}>Start project</Button>}{live.data?.project.status === "in_progress" && <Button onClick={() => {setReason("");setAction({kind:"complete"});}}>Complete project</Button>}</div></div>
+    <div className={s.workspaceHeader}>{live.data ? <StatusBadge status={live.data.project.status} /> : <Badge>{live.loading ? "Loading" : "Unavailable"}</Badge>}<div className={s.actions}><Button disabled={busy} onClick={() => void live.reload().catch(() => {})}>Refresh status</Button>{live.data && ["open","closed_to_applications"].includes(live.data.project.status) && <Button primary onClick={() => setAction({kind:"start"})}>Start project</Button>}{live.data?.project.status === "in_progress" && <Button onClick={() => {setReason("");setAction({kind:"complete"});}}>Complete project</Button>}</div></div>
+    {live.data?.project.cancellation_reason && <p className={s.feedback}>This project was cancelled. Reason given: {live.data.project.cancellation_reason}</p>}
     <nav className={s.tabs} aria-label="Project workspace sections">{tabs.map(value => <Link key={value} className={s.tab} aria-current={tab===value?"page":undefined} href={`/organization/projects/${id}/workspace?tab=${value}`}>{value}</Link>)}</nav>
     {tab === "team" ? <OrganizationTeamLive projectId={id} /> : tab === "deliverables" ? <div className={s.list}>{state.submissions.filter(s => s.projectId===id).map(sub => <article className={s.card} key={sub.id}><h2>{sub.title}</h2><Badge>{sub.status}</Badge><p>{sub.student}</p><ActionLink href={`/organization/reviews?submission=${sub.id}`}>Review evidence</ActionLink></article>)}{!state.submissions.some(s => s.projectId===id) && <p>No deliverables submitted yet.</p>}</div> : tab === "updates" || tab === "discussion" ? <section className={s.card}><h2>{tab === "updates" ? "Project updates" : "Discussion"}</h2><p>Posting is not available yet. Please arrange updates with your team outside this workspace.</p></section> : <div className={s.stack}>
       <section className={s.card}><h2>Scope and milestones</h2><p>{view?.deliverables}</p><p>{view?.criteria}</p>{view?.milestones.map(m => <p key={m.id}>{m.title} | Due {m.due}</p>)}</section>

@@ -22,7 +22,9 @@ from app.core.access import (
     serialize,
 )
 from app.core.commands import audit, digest, execute, fail, precondition
+from app.applications.models import Application
 from app.identity.models import User
+from app.mentorship.models import MentorAssignment
 from app.organizations.models import Organization
 from app.projects.models import ModerationDecision, Project, TermsVersion
 from app.projects.queries import add_latest_moderation, add_published_terms_ids, moderation_summaries
@@ -126,6 +128,23 @@ def public_project(project):
     return {k: v for k, v in serialize(project).items() if k not in {"project_manager_user_id", "org_reviewer_user_id", "on_hold"}}
 
 
+def is_public(project, org):
+    return project.status == "open" and not project.on_hold and org.verification_status == "verified"
+
+
+def is_involved(db, project, user_id):
+    """Applicants and mentors keep access after a project stops being public."""
+    if project.published_terms_version is None:
+        return False  # Never published, so nobody outside the organisation can have joined it.
+    project_id = project.id
+    applied = select(Application.id).where(
+        Application.project_id == project_id, Application.student_user_id == user_id)
+    mentoring = select(MentorAssignment.id).where(
+        MentorAssignment.project_id == project_id, MentorAssignment.mentor_user_id == user_id,
+        MentorAssignment.status.in_(["proposed", "accepted", "ended"]))
+    return bool(db.scalar(applied.limit(1)) or db.scalar(mentoring.limit(1)))
+
+
 @router.get("/projects/{project_id}", response_model=ProjectRead, response_model_exclude_none=True)
 def get_project(project_id: UUID, response: Response, db: DB, user: Actor):
     project = read_record(db, Project, project_id)
@@ -133,7 +152,7 @@ def get_project(project_id: UUID, response: Response, db: DB, user: Actor):
     is_org_member = bool(membership(db, org.id, user.id))
     if is_org_member:
         result = serialize(project)
-    elif project.status == "open" and not project.on_hold and org.verification_status == "verified":
+    elif is_public(project, org) or is_involved(db, project, user.id):
         result = public_project(project)
     else:
         fail("NOT_FOUND", "Project unavailable.", 404)
@@ -175,8 +194,8 @@ def get_terms(project_id: UUID, version_id: UUID, response: Response, db: DB, us
     terms = read_record(db, TermsVersion, version_id)
     org = read_record(db, Organization, project.organization_id)
     if terms.project_id != project_id or not (membership(db, org.id, user.id) or (
-        project.status == "open" and not project.on_hold and org.verification_status == "verified"
-        and terms.version_no == project.published_terms_version
+        terms.version_no == project.published_terms_version
+        and (is_public(project, org) or is_involved(db, project, user.id))
     )):
         fail("NOT_FOUND", "Terms unavailable.", 404)
     response.headers["Cache-Control"] = "no-store, private"

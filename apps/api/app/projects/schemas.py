@@ -129,7 +129,7 @@ class ProjectRead(RecordRead):
     description: str
     capacity: int
     scope: dict
-    status: Literal["draft", "pending_review", "changes_requested", "rejected", "open", "in_progress", "completed", "cancelled"]
+    status: Literal["draft", "pending_review", "changes_requested", "rejected", "open", "closed_to_applications", "in_progress", "completed", "cancelled"]
     submitted_terms_version: int | None
     submitted_terms_version_id: UUID | None = None
     published_terms_version: int | None
@@ -163,7 +163,7 @@ class ProjectPage(BaseModel):
 
 
 OrganizationStatus = Literal["draft", "submitted", "verified", "changes_requested", "rejected"]
-ProjectStatus = Literal["draft", "pending_review", "changes_requested", "rejected", "open", "in_progress", "completed", "cancelled"]
+ProjectStatus = Literal["draft", "pending_review", "changes_requested", "rejected", "open", "closed_to_applications", "in_progress", "completed", "cancelled"]
 ApplicationStatus = Literal["submitted", "under_review", "shortlisted", "rejected", "offered", "withdrawn"]
 ParticipationStatus = Literal["active", "under_review", "completed", "partially_completed", "withdrawn", "cancelled"]
 GlobalRole = Literal["student", "mentor_candidate", "platform_admin"]

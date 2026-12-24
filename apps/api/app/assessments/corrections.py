@@ -11,14 +11,11 @@ from app.assessments.router import require_accepted_mentor, require_assigned_rev
 from app.assessments.schemas import (
     MentorReviewCorrection, MentorReviewView, OrganizationReviewCorrection, OrganizationReviewRead,
 )
-from app.assessments.service import current_review, latest_sent_revision, require_latest_revision, require_mentor_reviewed
+from app.assessments.service import current_review, latest_sent_revision, require_latest_revision, require_mentor_reviewed, require_not_ended
 from app.core.access import Actor, DB, command_response, demonstration_environment, read_record, serialize
 from app.core.commands import audit, execute, fail, precondition
 
 router = APIRouter(tags=["Assessments & Reviews"], dependencies=[Depends(demonstration_environment)])
-
-CLOSED = {"completed", "partially_completed", "withdrawn", "cancelled"}
-
 
 def authorize_correction(db, model, review_id, user):
     review = read_record(db, model, review_id)
@@ -37,8 +34,7 @@ def locked_for_correction(db, model, review_id, request):
     part = read_record(db, Participation, sub.participation_id, lock=True)
     sub = read_record(db, Submission, sub.id, lock=True)
     precondition(request, review)
-    if part.status in CLOSED:
-        fail("INVALID_STATE", "This participation has ended, so its reviews can no longer be corrected.")
+    require_not_ended(part)
     replaced = db.scalar(select(model.id).where(model.supersedes_review_id == review.id))
     if replaced or current_review(db, model, sub.id).id != review.id:
         fail("REVIEW_REPLACED", "A newer review has replaced this one. Reload and correct the current review.")

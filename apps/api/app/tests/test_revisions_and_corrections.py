@@ -206,3 +206,17 @@ def test_organisation_correction_and_finalisation_follow_current_reviews(workflo
     with journey.sessions() as db:
         assert db.get(Participation, UUID(journey.part_id)).status == "completed"
         assert db.get(Submission, UUID(sub["id"])).status == "submitted"
+
+
+def test_work_cannot_be_reviewed_after_the_project_is_cancelled(workflow):
+    journey = Journey(workflow)
+    sub = journey.submitted()
+    journey.as_("owner")
+    project = journey.get(f'/projects/{journey.project["id"]}')
+    cancelled = post(journey.client, f'/projects/{project["id"]}/cancel',
+                     {"explanation": "The programme funding for this work has ended."}, project["row_version"])
+    assert cancelled.status_code == 200, cancelled.text
+    assert code(journey.review("owner", sub, org_body())) == (409, "INVALID_STATE")
+    # Cancelling ends the mentor's assignment, so they lose access altogether.
+    journey.as_("mentor")
+    assert post(journey.client, f'/submissions/{sub["id"]}/mentor-reviews', mentor_body(), sub["row_version"]).status_code in (403, 404)

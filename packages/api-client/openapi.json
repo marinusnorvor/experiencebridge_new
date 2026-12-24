@@ -851,6 +851,7 @@
                     "changes_requested",
                     "rejected",
                     "open",
+                    "closed_to_applications",
                     "in_progress",
                     "completed",
                     "cancelled"
@@ -8571,6 +8572,7 @@
               "changes_requested",
               "rejected",
               "open",
+              "closed_to_applications",
               "in_progress",
               "completed",
               "cancelled"

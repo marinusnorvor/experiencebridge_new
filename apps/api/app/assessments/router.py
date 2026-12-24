@@ -30,6 +30,7 @@ from app.assessments.service import (
     require_latest_revision,
     require_mentor_reviewed,
     require_not_accepted,
+    require_not_ended,
 )
 from app.core.commands import audit, execute, fail, precondition
 from app.database.session import get_db
@@ -353,6 +354,7 @@ def create_mentor_review(
     def action():
         sub, part = lock_submission(db, submission_id)
         assignment = require_accepted_mentor(db, part, user)
+        require_not_ended(part)
         require_latest_revision(db, sub)
         precondition(request, sub)
         if sub.status not in {"submitted", "revision_requested"}:
@@ -423,6 +425,7 @@ def create_organization_review(
     def action():
         sub, part = lock_submission(db, submission_id)
         project = read_record(db, Project, part.project_id)
+        require_not_ended(part)
         require_latest_revision(db, sub)
         precondition(request, sub)
         if sub.status not in {"submitted", "revision_requested"}:

@@ -3043,7 +3043,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "pending_review" | "changes_requested" | "rejected" | "open" | "in_progress" | "completed" | "cancelled";
+            status: "draft" | "pending_review" | "changes_requested" | "rejected" | "open" | "closed_to_applications" | "in_progress" | "completed" | "cancelled";
             /** Submitted Terms Version */
             submitted_terms_version: number | null;
             /** Submitted Terms Version Id */
@@ -4276,7 +4276,7 @@ export interface operations {
     admin_all_projects_api_v1_admin_projects_get: {
         parameters: {
             query?: {
-                status?: ("draft" | "pending_review" | "changes_requested" | "rejected" | "open" | "in_progress" | "completed" | "cancelled") | null;
+                status?: ("draft" | "pending_review" | "changes_requested" | "rejected" | "open" | "closed_to_applications" | "in_progress" | "completed" | "cancelled") | null;
                 limit?: number;
                 offset?: number;
             };

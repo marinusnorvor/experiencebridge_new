@@ -22,7 +22,7 @@ function PreviewTeamContent({ projectId }: { projectId: string }) {
   const invitations = state.invitations.filter((item) => item.projectId === projectId);
   const offers = state.applications.filter((item) => item.projectId === projectId && item.status === "Offered");
   const mentor = state.mentors.find((item) => item.id === mentorId);
-  const open = ["Active", "Recruiting", "Published"].includes(project.status);
+  const open = ["Active", "Recruiting", "Applications closed", "Published"].includes(project.status);
   const mentors = state.mentors.filter((item) => (!eligibleOnly || item.eligible) && `${item.name} ${item.skills}`.toLowerCase().includes(query.toLowerCase().trim()));
   return <div className={s.stack}>
     <div className={s.grid}><section className={s.card}><div className={s.cardTop}><h2>Confirmed sample team</h2><Badge>{project.members.length} students</Badge></div>{project.members.length ? <ul>{project.members.map((name) => <li key={name}>{name} · existing member</li>)}</ul> : <p className={s.muted}>No students have accepted an offer in this sample project.</p>}<p className={s.muted}>Membership is read-only here. You cannot accept on a student’s behalf.</p></section><section className={s.card}><h2>Offers awaiting a response</h2>{offers.length ? offers.map((item) => <div className={s.cardFooter} key={item.id}><span>{item.name}<small className={s.help}>Terms v{item.termsVersion} · expires {item.offerExpiry}</small></span><Badge tone="warning">Awaiting student</Badge></div>) : <p className={s.muted}>No outstanding offers.</p>}<div className={s.cardFooter}><ActionLink href={`/organization/applications?project=${projectId}`}>Review applications</ActionLink></div></section></div>

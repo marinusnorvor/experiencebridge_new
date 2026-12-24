@@ -363,7 +363,7 @@ def test_changing_your_own_display_name(workflow):
 
 def test_audit_log_never_names_the_reporter(workflow):
     client, actors, sessions, _ = workflow
-    project, terms = open_project(workflow)
+    _, project, terms = open_project(workflow)
     active_participation(workflow, project, terms)
     report = send_report(workflow, "student1", project_id=project["id"]).json()
     actor(client, actors, "admin")

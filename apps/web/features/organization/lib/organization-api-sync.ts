@@ -13,7 +13,7 @@ export function briefWeeks(start: string, due: string): number {
 type PlanningScope = Partial<ProjectCreate>;
 
 export function mapBackendStatusToDemo(status: string): DemoProject["status"] {
-  const statuses: Record<string, DemoProject["status"]> = { draft: "Draft", changes_requested: "Needs revision", rejected: "Closed", pending_review: "In review", open: "Recruiting", in_progress: "Active", completed: "Completed", cancelled: "Closed" };
+  const statuses: Record<string, DemoProject["status"]> = { draft: "Draft", changes_requested: "Needs revision", rejected: "Closed", pending_review: "In review", open: "Recruiting", closed_to_applications: "Applications closed", in_progress: "Active", completed: "Completed", cancelled: "Cancelled" };
   return statuses[status] ?? "Closed";
 }
 
