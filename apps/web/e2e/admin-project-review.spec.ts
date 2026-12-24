@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
  *  5. Student sees the approved project; a rejected project (confirm dialog, reason required) never appears.
  *  Plus: a student can't use the admin API or open the admin page.
  *
- * Synthetic test accounts only (example.com) on the development database.
+ * Synthetic test accounts only (example.com) on a local database.
  */
 
 // A fresh password each run, so no reusable credential lives in the repository.
