@@ -1,13 +1,11 @@
-"""Real cookie-authenticated workflow fixtures on explicitly verified staging.
+"""Real cookie-authenticated workflow fixtures on a local Postgres or verified staging.
 
 Every test owns one transaction that is rolled back, including session and rate
 limit writes. Never use this helper with an unverified or production database.
 """
-import os
 import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
-from urllib.parse import urlsplit
 
 import pytest
 from sqlalchemy import create_engine
@@ -23,6 +21,7 @@ from app.identity.models import User
 from app.identity.password_models import PasswordCredential
 from app.identity.password_security import hash_password
 from app.main import create_app
+from app.tests.database_guard import database_url
 
 ORIGIN = "https://frontend.example.invalid"
 PASSWORD = "synthetic workflow password"
@@ -35,9 +34,7 @@ class SyntheticActor(dict):
 
 @pytest.fixture
 def staging_workflow():
-    url = os.environ.get("EB_AUTH_STAGING_TEST_URL", "")
-    if not ((urlsplit(url).hostname or "").startswith("ep-ancient-truth-zavsgzpz-pooler.") and (urlsplit(url).hostname or "").endswith(".aws.neon.tech")):
-        pytest.fail("A verified Neon staging pooled connection is required for workflow tests")
+    url = database_url()
     engine = create_engine(normalize_sqlalchemy_postgres_url(url), poolclass=NullPool, hide_parameters=True)
     with engine.connect() as connection:
         outer = connection.begin()

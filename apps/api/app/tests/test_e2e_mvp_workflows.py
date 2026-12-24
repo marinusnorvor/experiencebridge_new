@@ -11,6 +11,7 @@ Verifies Workflows A through E across Organization, Admin, Student, and Mentor p
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -94,6 +95,7 @@ def test_complete_cross_portal_mvp_workflows(staging_workflow) -> None:
     assert "organization" in me_org["effective_contexts"]
 
     due_date = "2026-12-01"
+    offer_expiry = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
     proj_res = api_post(
         f"/organizations/{org['id']}/projects",
         {
@@ -245,7 +247,7 @@ def test_complete_cross_portal_mvp_workflows(staging_workflow) -> None:
         f"/applications/{application['id']}/offer",
         {
             "terms_version_id": terms["id"],
-            "expires_at": "2026-11-15T23:59:59Z",
+            "expires_at": offer_expiry,
         },
         application["row_version"],
     )
@@ -321,7 +323,7 @@ def test_complete_cross_portal_mvp_workflows(staging_workflow) -> None:
         {
             "mentor_user_id": mentor_id,
             "context": "Support student on local-first storage design and review milestone deliverables.",
-            "expires_at": "2026-11-15T23:59:59Z",
+            "expires_at": offer_expiry,
         },
         participation["row_version"],
     )

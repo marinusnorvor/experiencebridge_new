@@ -9,6 +9,7 @@
     "api:generate": "node ../../packages/api-client/scripts/fetch-openapi.mjs && openapi-typescript ../../packages/api-client/openapi.json -o ../../packages/api-client/src/generated/schema.d.ts",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test \"tests/**/*.test.mjs\" \"features/**/*.test.mjs\"",
     "test:e2e": "playwright test"
   },
   "dependencies": {
