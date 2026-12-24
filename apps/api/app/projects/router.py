@@ -15,6 +15,7 @@ from app.core.access import (
     membership,
     page,
     read_record,
+    refuse_if_on_hold,
     require_admin,
     require_manager,
     require_member,
@@ -110,7 +111,8 @@ def organization_projects(org_id: UUID, response: Response, db: DB, user: Actor)
 
 @router.get("/projects", response_model=ProjectPage, response_model_exclude_none=True)
 def discover_projects(db: DB, q: str = Query(default="", max_length=100), limit: int = Query(default=20, ge=1, le=100), offset: int = Query(default=0, ge=0)):
-    query = select(Project).join(Organization).where(Project.status == "open", Organization.verification_status == "verified")
+    query = select(Project).join(Organization).where(
+        Project.status == "open", Project.on_hold.is_(False), Organization.verification_status == "verified")
     if q:
         query = query.where(Project.title.icontains(q, autoescape=True))
     records = db.scalars(query.order_by(Project.created_at.desc(), Project.id).limit(limit + 1).offset(offset)).all()
@@ -121,7 +123,7 @@ def discover_projects(db: DB, q: str = Query(default="", max_length=100), limit:
 
 
 def public_project(project):
-    return {k: v for k, v in serialize(project).items() if k not in {"project_manager_user_id", "org_reviewer_user_id"}}
+    return {k: v for k, v in serialize(project).items() if k not in {"project_manager_user_id", "org_reviewer_user_id", "on_hold"}}
 
 
 @router.get("/projects/{project_id}", response_model=ProjectRead, response_model_exclude_none=True)
@@ -131,7 +133,7 @@ def get_project(project_id: UUID, response: Response, db: DB, user: Actor):
     is_org_member = bool(membership(db, org.id, user.id))
     if is_org_member:
         result = serialize(project)
-    elif project.status == "open" and org.verification_status == "verified":
+    elif project.status == "open" and not project.on_hold and org.verification_status == "verified":
         result = public_project(project)
     else:
         fail("NOT_FOUND", "Project unavailable.", 404)
@@ -173,7 +175,8 @@ def get_terms(project_id: UUID, version_id: UUID, response: Response, db: DB, us
     terms = read_record(db, TermsVersion, version_id)
     org = read_record(db, Organization, project.organization_id)
     if terms.project_id != project_id or not (membership(db, org.id, user.id) or (
-        project.status == "open" and org.verification_status == "verified" and terms.version_no == project.published_terms_version
+        project.status == "open" and not project.on_hold and org.verification_status == "verified"
+        and terms.version_no == project.published_terms_version
     )):
         fail("NOT_FOUND", "Terms unavailable.", 404)
     response.headers["Cache-Control"] = "no-store, private"
@@ -281,6 +284,7 @@ def start_project(project_id: UUID, body: Empty, request: Request, response: Res
         from app.mentorship.models import MentorAssignment
 
         project = read_record(db, Project, project_id, lock=True)
+        refuse_if_on_hold(project)
         precondition(request, project)
         if project.status not in {"open", "closed_to_applications"}:
             fail("INVALID_STATE", f"Project in status {project.status} cannot be started.")
@@ -339,6 +343,7 @@ def complete_project(project_id: UUID, body: RequiredReason, request: Request, r
         from app.applications.models import Participation
 
         project = read_record(db, Project, project_id, lock=True)
+        refuse_if_on_hold(project)
         precondition(request, project)
         if project.status != "in_progress":
             fail("INVALID_STATE", "Only an in-progress project can be completed.")

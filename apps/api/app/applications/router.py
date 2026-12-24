@@ -39,6 +39,7 @@ from app.core.access import (
     headers,
     membership,
     read_record,
+    refuse_if_on_hold,
     require_manager,
     require_member,
     serialize,
@@ -130,7 +131,8 @@ def submit_application(
     user: Actor,
 ):
     def action():
-        project = read_record(db, Project, project_id)
+        project = read_record(db, Project, project_id, lock=True)  # so a hold can't land halfway through
+        refuse_if_on_hold(project)
         precondition(request, project)
         if project.status != "open":
             fail("INVALID_STATE", "Applications can only be submitted to open projects.")
@@ -354,6 +356,7 @@ def create_offer(
     def action():
         app = read_record(db, Application, application_id, lock=True)
         project = read_record(db, Project, app.project_id, lock=True)
+        refuse_if_on_hold(project)
         precondition(request, app)
         if project.status not in {"open", "closed_to_applications"}:
             fail("INVALID_STATE", "Offers can only be issued for open projects.")
@@ -527,6 +530,7 @@ def accept_offer(
             fail("VALIDATION_ERROR", "Consent statement version mismatch.", 422)
 
         project = read_record(db, Project, offer.project_id, lock=True)
+        refuse_if_on_hold(project)
         active_parts, _ = check_capacity(db, project)
         if active_parts >= project.capacity:
             fail("CAPACITY_EXCEEDED", "Project capacity exceeded.")
