@@ -71,3 +71,56 @@ jobs:
 
       - name: Build production frontend
         run: npm run build --workspace=web
+
+  journeys:
+    name: Browser journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # A throwaway database for this run only, so CI needs no database secret.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: experiencebridge
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/experiencebridge
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.16.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: apps/api/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          python -m pip install --disable-pip-version-check -r apps/api/requirements.txt
+
+      - name: Install the test browser
+        working-directory: apps/web
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Run browser journeys
+        run: npm run test:e2e --workspace=web

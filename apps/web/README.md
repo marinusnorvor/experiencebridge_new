@@ -22,11 +22,10 @@ Next.js 16, React 19 and Tailwind 4. Setup steps are in the [main README](../../
 
 ## Browser tests
 
-Start both apps, with the web app on port 3002, then:
-
 ```powershell
-$env:E2E_ADMIN_EMAIL = "<local admin>"; $env:E2E_ADMIN_PASSWORD = "<its password>"
+docker compose up -d db
+npx playwright install chromium --only-shell   # first time only
 npm run test:e2e --workspace=web
 ```
 
-Use a local or development database only. These tests create accounts.
+The tests start their own API and web app, use the local database and make their own accounts. Set `E2E_BASE_URL`, `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` to test servers you started yourself. Never point them at production.

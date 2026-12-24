@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
  * org accepts → student marks ready → org finalises → student's Passport shows a verified entry.
  * Plus: non-admin is blocked from admin endpoints and pages.
  *
- * Synthetic test accounts only (example.com), created on the development database.
+ * Synthetic test accounts only (example.com), created on a local database.
  */
 
 // A fresh password each run, so no reusable credential lives in the repository.
